@@ -1,166 +1,751 @@
-<div class="html-viewer-page" [class.fullscreen]="isFullscreen()">
+<div
+  class="html-viewer-workspace"
+  [class.sidebar-collapsed]="sidebarCollapsed()"
+  [class.mode-code-full]="layoutMode() === 'code-full'"
+  [class.mode-preview-full]="layoutMode() === 'preview-full'"
+  [class.is-resizing]="isResizingSplit()"
+>
+  <!-- Hidden file input for Import from File -->
+  <input
+    #fileInput
+    type="file"
+    accept=".html,.htm,.css,.js"
+    class="visually-hidden"
+    (change)="onFileSelected($event)"
+  />
 
-  <div class="page-header container">
-    <div class="header-left">
-      <h1 class="page-title">
-        <span class="page-icon">🌐</span>
-        HTML Viewer
-      </h1>
-      <p class="page-desc">Compose HTML, optional CSS and JavaScript, then preview the combined result live.</p>
-    </div>
-    <div class="header-actions">
-      <div class="stats-bar">
-        <span class="stat-item">{{ lineCount() }} lines</span>
-        <span class="stat-sep">·</span>
-        <span class="stat-item">{{ wordCount() }} tokens</span>
-      </div>
-      <button class="btn btn-ghost btn-sm" (click)="loadDefault()" title="Load sample code">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        Load Sample
+  <!-- LEFT SIDEBAR -->
+  <aside class="viewer-sidebar" [class.collapsed]="sidebarCollapsed()">
+    <!-- Slim purple accent rail matching screenshot -->
+    <div class="sidebar-accent-rail">
+      <button
+        type="button"
+        class="rail-brand-btn"
+        (click)="toggleSidebar()"
+        [title]="sidebarCollapsed() ? 'Expand Sidebar' : 'Collapse Sidebar'"
+      >
+        <span class="code-glyph">&lt;/&gt;</span>
       </button>
-      <button class="btn btn-ghost btn-sm" (click)="beautifyHtml()" title="Beautify HTML">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16"/><path d="M7 12h10"/><path d="M10 18h4"/></svg>
-        Beautify HTML
-      </button>
-      <button class="btn btn-ghost btn-sm" (click)="copyCode()" title="Copy all code">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        {{ copied() ? 'Copied!' : 'Copy All' }}
-      </button>
-      <button class="btn btn-ghost btn-sm" (click)="clearCode()" title="Clear all code">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
-        Clear
-      </button>
-      <button class="btn btn-primary btn-sm" (click)="toggleFullscreen()">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-        {{ isFullscreen() ? 'Exit' : 'Fullscreen' }}
-      </button>
-    </div>
-  </div>
 
-  <div class="split-pane container">
-    <div class="editor-panel glass-card">
-      <div class="panel-topbar">
-        <div class="topbar-dots">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
+      @if (sidebarCollapsed()) {
+        <div class="rail-quick-actions">
+          <button type="button" class="rail-icon-btn" (click)="addHtmlCode()" title="Add HTML Code">
+            <i class="pi pi-plus"></i>
+          </button>
+          <button
+            type="button"
+            class="rail-icon-btn"
+            [class.active]="layoutMode() === 'split'"
+            (click)="setLayoutMode('split')"
+            title="Split View"
+          >
+            <i class="pi pi-th-large"></i>
+          </button>
+          <button
+            type="button"
+            class="rail-icon-btn"
+            [class.active]="layoutMode() === 'code-full'"
+            (click)="setLayoutMode('code-full')"
+            title="Code Full Page"
+          >
+            <i class="pi pi-code"></i>
+          </button>
+          <button
+            type="button"
+            class="rail-icon-btn"
+            [class.active]="layoutMode() === 'preview-full'"
+            (click)="setLayoutMode('preview-full')"
+            title="Preview Full Page"
+          >
+            <i class="pi pi-desktop"></i>
+          </button>
+          <button
+            type="button"
+            class="rail-icon-btn"
+            [class.active]="isFullScreen()"
+            (click)="toggleFullScreen()"
+            [title]="isFullScreen() ? 'Exit Full Screen' : 'Full Screen (Hide Header)'"
+          >
+            <i class="pi" [class.pi-window-minimize]="isFullScreen()" [class.pi-window-maximize]="!isFullScreen()"></i>
+          </button>
         </div>
-        <span class="topbar-label">Code Workspace</span>
-        <span class="topbar-lang">{{ activePanel() | uppercase }}</span>
-      </div>
-
-      <div class="editor-tabs">
-        <button class="editor-tab" [class.active]="activePanel() === 'html'" (click)="setActivePanel('html')">HTML</button>
-        <button class="editor-tab" [class.active]="activePanel() === 'css'" (click)="setActivePanel('css')">CSS</button>
-        <button class="editor-tab" [class.active]="activePanel() === 'js'" (click)="setActivePanel('js')">JavaScript</button>
-      </div>
-
-      <div class="editors-stack">
-        <section class="editor-section" [class.active]="activePanel() === 'html'">
-          <div class="section-header">
-            <div>
-              <h3>HTML</h3>
-              <p>Main document structure for the preview.</p>
-            </div>
-          </div>
-          <div class="editor-area">
-            <div class="line-numbers" aria-hidden="true">
-              @for (n of getLineNumbers(htmlCode()); track n) {
-                <span>{{ n }}</span>
-              }
-            </div>
-            <textarea
-              class="code-textarea"
-              spellcheck="false"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              [value]="htmlCode()"
-              (input)="onCodeChange('html', $any($event.target).value)"
-              placeholder="<!-- Paste or write your HTML here -->"
-            ></textarea>
-          </div>
-        </section>
-
-        <section class="editor-section" [class.active]="activePanel() === 'css'">
-          <div class="section-header">
-            <div>
-              <h3>CSS</h3>
-              <p>Optional styles injected into the preview.</p>
-            </div>
-          </div>
-          <div class="editor-area">
-            <div class="line-numbers" aria-hidden="true">
-              @for (n of getLineNumbers(cssCode()); track n) {
-                <span>{{ n }}</span>
-              }
-            </div>
-            <textarea
-              class="code-textarea"
-              spellcheck="false"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              [value]="cssCode()"
-              (input)="onCodeChange('css', $any($event.target).value)"
-              placeholder="/* Optional CSS */"
-            ></textarea>
-          </div>
-        </section>
-
-        <section class="editor-section" [class.active]="activePanel() === 'js'">
-          <div class="section-header">
-            <div>
-              <h3>JavaScript</h3>
-              <p>Optional behavior that runs inside the preview iframe.</p>
-            </div>
-          </div>
-          <div class="editor-area">
-            <div class="line-numbers" aria-hidden="true">
-              @for (n of getLineNumbers(jsCode()); track n) {
-                <span>{{ n }}</span>
-              }
-            </div>
-            <textarea
-              class="code-textarea"
-              spellcheck="false"
-              autocomplete="off"
-              autocorrect="off"
-              autocapitalize="off"
-              [value]="jsCode()"
-              (input)="onCodeChange('js', $any($event.target).value)"
-              placeholder="// Optional JavaScript"
-            ></textarea>
-          </div>
-        </section>
-      </div>
+        <button
+          type="button"
+          class="rail-expand-btn"
+          (click)="toggleSidebar()"
+          title="Expand Sidebar"
+        >
+          <i class="pi pi-angle-double-right"></i>
+        </button>
+      }
     </div>
 
-    <div class="preview-panel glass-card">
-      <div class="panel-topbar preview-topbar">
-        <div class="topbar-dots">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
+    <!-- Expanded Sidebar Body -->
+    @if (!sidebarCollapsed()) {
+      <div class="sidebar-body">
+        <!-- Brand Header -->
+        <div class="sidebar-header">
+          <div class="brand-icon-box">
+            <span>&lt;/&gt;</span>
+          </div>
+          <div class="brand-meta">
+            <div class="brand-title-row">
+              <h1 class="brand-title">HTML Viewer</h1>
+              <button
+                type="button"
+                class="fullscreen-header-btn"
+                [class.active]="isFullScreen()"
+                (click)="toggleFullScreen()"
+                [title]="isFullScreen() ? 'Exit Full Screen (Show U2Tools Header)' : 'Full Screen (Hide U2Tools Header)'"
+              >
+                <i
+                  class="pi"
+                  [class.pi-window-minimize]="isFullScreen()"
+                  [class.pi-window-maximize]="!isFullScreen()"
+                ></i>
+                <span>{{ isFullScreen() ? 'Exit' : 'Full' }}</span>
+              </button>
+            </div>
+            <p class="brand-subtitle">
+              Compose HTML, optional CSS and JavaScript, then preview the combined result live.
+            </p>
+          </div>
         </div>
-        <div class="preview-url-bar">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-          <span>Live Preview</span>
+
+        <div class="sidebar-scroll">
+          <!-- 1. My HTML Codes -->
+          <section class="sidebar-section my-codes-section" [class.expanded]="myCodesExpanded()">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="myCodesExpanded.set(!myCodesExpanded())"
+            >
+              <span class="section-heading">My HTML Codes</span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="myCodesExpanded()"
+                [class.pi-chevron-right]="!myCodesExpanded()"
+              ></i>
+            </button>
+
+            @if (myCodesExpanded()) {
+              <button type="button" class="add-code-btn" (click)="addHtmlCode()">
+                <i class="pi pi-plus"></i>
+                <span>Add HTML Code</span>
+              </button>
+
+              <div class="search-box">
+                <input
+                  type="text"
+                  class="search-input"
+                  placeholder="Search codes..."
+                  [ngModel]="docService.searchQuery()"
+                  (ngModelChange)="docService.searchQuery.set($event)"
+                  aria-label="Search saved HTML codes"
+                />
+                <i class="pi pi-search search-icon"></i>
+              </div>
+
+              <div class="doc-list" role="listbox" aria-label="Saved HTML documents">
+                @for (doc of filteredDocs(); track doc.id) {
+                  <div
+                    class="doc-item"
+                    [class.active]="doc.id === activeDoc().id"
+                    (click)="selectDocument(doc)"
+                    role="option"
+                    [attr.aria-selected]="doc.id === activeDoc().id"
+                  >
+                    <span class="doc-code-icon">&lt;/&gt;</span>
+
+                    @if (renamingDocId() === doc.id) {
+                      <input
+                        type="text"
+                        class="rename-input"
+                        [ngModel]="renameDraft()"
+                        (ngModelChange)="renameDraft.set($event)"
+                        (keydown.enter)="commitRename(doc.id)"
+                        (keydown.escape)="cancelRename()"
+                        (blur)="commitRename(doc.id)"
+                        (click)="$event.stopPropagation()"
+                        autofocus
+                      />
+                    } @else {
+                      <span class="doc-name" [title]="doc.name">{{ doc.name }}</span>
+                    }
+
+                    <span
+                      class="doc-status-dot"
+                      [class.online]="doc.id === activeDoc().id"
+                    ></span>
+
+                    <div class="doc-menu-wrap">
+                      <button
+                        type="button"
+                        class="doc-menu-btn"
+                        (click)="toggleDocMenu(doc.id, $event)"
+                        title="Document actions"
+                        aria-label="Document actions"
+                      >
+                        <i class="pi pi-ellipsis-v"></i>
+                      </button>
+
+                      @if (openMenuDocId() === doc.id) {
+                        <div class="doc-dropdown" (click)="$event.stopPropagation()">
+                          <button type="button" (click)="startRename(doc, $event)">
+                            <i class="pi pi-pencil"></i>
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            class="danger"
+                            (click)="confirmDeleteDocument(doc, $event)"
+                          >
+                            <i class="pi pi-trash"></i>
+                            Delete
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="empty-docs">No matching documents</div>
+                }
+              </div>
+            }
+          </section>
+
+          <!-- 2. Controls -->
+          <section class="sidebar-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="controlsExpanded.set(!controlsExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-sliders-h section-icon"></i>
+                <span class="section-heading">Controls</span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="controlsExpanded()"
+                [class.pi-chevron-right]="!controlsExpanded()"
+              ></i>
+            </button>
+
+            @if (controlsExpanded()) {
+              <div class="controls-grid">
+                <button type="button" class="ctrl-btn" (click)="loadSample()" title="Load sample template">
+                  <i class="pi pi-download"></i>
+                  <span>Load Sample</span>
+                </button>
+                <button type="button" class="ctrl-btn" (click)="beautifyHtml()" title="Format HTML code">
+                  <i class="pi pi-sparkles"></i>
+                  <span>Beautify HTML</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" (click)="copyAllCode()" title="Copy HTML, CSS & JS">
+                  <i class="pi" [class.pi-check]="copied()" [class.pi-copy]="!copied()"></i>
+                  <span>{{ copied() ? 'Copied!' : 'Copy All' }}</span>
+                </button>
+                <button type="button" class="ctrl-btn" (click)="clearCode()" title="Clear current document">
+                  <i class="pi pi-trash"></i>
+                  <span>Clear</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" (click)="triggerImportFile()" title="Import HTML, CSS or JS file">
+                  <i class="pi pi-upload"></i>
+                  <span>Import from File</span>
+                </button>
+                <button type="button" class="ctrl-btn" (click)="exportToFile()" title="Export standalone HTML file">
+                  <i class="pi pi-file-export"></i>
+                  <span>Export to File</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" (click)="expandAll()" title="Expand all code blocks">
+                  <i class="pi pi-angle-double-down"></i>
+                  <span>Expand All</span>
+                </button>
+                <button type="button" class="ctrl-btn" (click)="collapseAll()" title="Collapse code blocks">
+                  <i class="pi pi-angle-double-up"></i>
+                  <span>Collapse All</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  [class.active-ctrl]="layoutMode() === 'split'"
+                  (click)="setLayoutMode('split')"
+                  title="Show Code and Preview side by side"
+                >
+                  <i class="pi pi-th-large"></i>
+                  <span>Split View</span>
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  [class.active-ctrl]="layoutMode() === 'code-full'"
+                  (click)="setLayoutMode('code-full')"
+                  title="Maximize Code Editor"
+                >
+                  <i class="pi pi-code"></i>
+                  <span>Code Full Page</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  [class.active-ctrl]="layoutMode() === 'preview-full'"
+                  (click)="setLayoutMode('preview-full')"
+                  title="Maximize Live Preview"
+                >
+                  <i class="pi pi-desktop"></i>
+                  <span>Preview Full Page</span>
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  [class.active-ctrl]="isFullScreen()"
+                  (click)="toggleFullScreen()"
+                  title="Hide U2Tools header for full screen workspace"
+                >
+                  <i
+                    class="pi"
+                    [class.pi-window-minimize]="isFullScreen()"
+                    [class.pi-window-maximize]="!isFullScreen()"
+                  ></i>
+                  <span>{{ isFullScreen() ? 'Exit Full Screen' : 'Full Screen' }}</span>
+                </button>
+              </div>
+            }
+          </section>
+
+          <!-- 3. View Mode -->
+          <section class="sidebar-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="viewModeExpanded.set(!viewModeExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-palette section-icon"></i>
+                <span class="section-heading">View Mode</span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="viewModeExpanded()"
+                [class.pi-chevron-right]="!viewModeExpanded()"
+              ></i>
+            </button>
+
+            @if (viewModeExpanded()) {
+              <div class="view-mode-toggle" role="radiogroup" aria-label="Tag color view mode">
+                <button
+                  type="button"
+                  class="mode-pill"
+                  [class.active]="viewMode() === 'colored'"
+                  (click)="setViewMode('colored')"
+                  role="radio"
+                  [attr.aria-checked]="viewMode() === 'colored'"
+                >
+                  <i class="pi pi-palette"></i>
+                  <span>Colored Tags</span>
+                </button>
+                <button
+                  type="button"
+                  class="mode-pill"
+                  [class.active]="viewMode() === 'mono'"
+                  (click)="setViewMode('mono')"
+                  role="radio"
+                  [attr.aria-checked]="viewMode() === 'mono'"
+                >
+                  <i class="pi pi-circle"></i>
+                  <span>Mono Color Tags</span>
+                </button>
+              </div>
+            }
+          </section>
+
+          <!-- 4. Tag Manager -->
+          <section class="sidebar-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="tagManagerExpanded.set(!tagManagerExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-tags section-icon"></i>
+                <span class="section-heading">Tag Manager</span>
+                <span
+                  class="info-badge"
+                  title="Bulk delete or replace all matching HTML tags in the current document"
+                  (click)="$event.stopPropagation()"
+                >
+                  i
+                </span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="tagManagerExpanded()"
+                [class.pi-chevron-right]="!tagManagerExpanded()"
+              ></i>
+            </button>
+
+            @if (tagManagerExpanded()) {
+              @if (detectedTags().length > 0) {
+                <div class="tag-manager-row">
+                  <select
+                    class="tag-select"
+                    [ngModel]="selectedTag()"
+                    (ngModelChange)="selectedTag.set($event)"
+                    aria-label="Select HTML tag"
+                  >
+                    @for (item of detectedTags(); track item.tag) {
+                      <option [value]="item.tag">&lt;{{ item.tag }}&gt; ({{ item.count }})</option>
+                    }
+                  </select>
+
+                  <button
+                    type="button"
+                    class="tag-action-btn danger-outline"
+                    (click)="confirmDeleteAllSelectedTag()"
+                    title="Delete all occurrences of selected tag"
+                  >
+                    <i class="pi pi-trash"></i>
+                    <span>Delete All</span>
+                  </button>
+                </div>
+
+                <div class="replace-label-row">
+                  <span class="replace-label">Replace with:</span>
+                  <button
+                    type="button"
+                    class="custom-tag-toggle"
+                    (click)="customReplaceMode.set(!customReplaceMode())"
+                  >
+                    {{ customReplaceMode() ? 'Use list' : 'Custom tag' }}
+                  </button>
+                </div>
+
+                <div class="tag-manager-row">
+                  @if (customReplaceMode()) {
+                    <input
+                      type="text"
+                      class="tag-input"
+                      placeholder="e.g. section"
+                      [ngModel]="replacementTag()"
+                      (ngModelChange)="replacementTag.set($event)"
+                      aria-label="Custom replacement tag name"
+                    />
+                  } @else {
+                    <select
+                      class="tag-select"
+                      [ngModel]="replacementTag()"
+                      (ngModelChange)="replacementTag.set($event)"
+                      aria-label="Select replacement tag"
+                    >
+                      @for (tag of commonTags; track tag) {
+                        <option [value]="tag">&lt;{{ tag }}&gt;</option>
+                      }
+                    </select>
+                  }
+
+                  <button
+                    type="button"
+                    class="tag-action-btn primary-fill"
+                    (click)="confirmReplaceAllSelectedTag()"
+                    title="Replace all occurrences of selected tag"
+                  >
+                    <i class="pi pi-arrow-right-arrow-left"></i>
+                    <span>Replace All</span>
+                  </button>
+                </div>
+              } @else {
+                <div class="empty-tags-note">No HTML tags detected in current document.</div>
+              }
+            }
+          </section>
+
+          <!-- 5. AI Assistant (Exclusively in Left Sidebar) -->
+          <section class="sidebar-section ai-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="aiAssistantExpanded.set(!aiAssistantExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-sparkles section-icon ai-spark"></i>
+                <span class="section-heading">AI Assistant</span>
+                <span
+                  class="info-badge"
+                  title="Ask AI to modify your HTML, CSS, or JavaScript. Changes are previewed before applying."
+                  (click)="$event.stopPropagation()"
+                >
+                  i
+                </span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="aiAssistantExpanded()"
+                [class.pi-chevron-right]="!aiAssistantExpanded()"
+              ></i>
+            </button>
+
+            @if (aiAssistantExpanded()) {
+              <div class="ai-intro-card">
+                <div class="ai-bot-avatar">
+                  <i class="pi pi-microchip-ai"></i>
+                </div>
+                <p class="ai-intro-text">
+                  Ask me to modify the HTML design, update styles, or make any changes.
+                </p>
+              </div>
+
+              @if (aiMessages().length > 0) {
+                <div class="ai-messages-feed">
+                  @for (msg of aiMessages(); track msg.id) {
+                    <div
+                      class="ai-msg"
+                      [class.user-msg]="msg.role === 'user'"
+                      [class.assistant-msg]="msg.role === 'assistant'"
+                      [class.error-msg]="msg.isError"
+                    >
+                      <p class="ai-msg-text">{{ msg.text }}</p>
+
+                      @if (msg.proposal) {
+                        <div class="proposal-inline-actions">
+                          @if (msg.proposal.status === 'pending') {
+                            <button
+                              type="button"
+                              class="proposal-btn review"
+                              (click)="openProposalReview(msg.proposal)"
+                            >
+                              Review
+                            </button>
+                            <button
+                              type="button"
+                              class="proposal-btn apply"
+                              (click)="applyAiProposal(msg.proposal)"
+                            >
+                              Apply
+                            </button>
+                            <button
+                              type="button"
+                              class="proposal-btn reject"
+                              (click)="rejectAiProposal(msg.proposal)"
+                            >
+                              Reject
+                            </button>
+                          } @else if (msg.proposal.status === 'applied') {
+                            <span class="proposal-badge applied">
+                              <i class="pi pi-check"></i> Applied
+                            </span>
+                          } @else {
+                            <span class="proposal-badge rejected">Rejected</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (aiLoading()) {
+                <div class="ai-loading-pill">
+                  <i class="pi pi-spin pi-spinner"></i>
+                  <span>Generating code changes...</span>
+                </div>
+              }
+
+              <form class="ai-input-row" (ngSubmit)="sendAiRequest()">
+                <input
+                  type="text"
+                  class="ai-input"
+                  name="aiPrompt"
+                  placeholder="Type your request..."
+                  [ngModel]="aiPrompt()"
+                  (ngModelChange)="aiPrompt.set($event)"
+                  [disabled]="aiLoading()"
+                  aria-label="AI Assistant prompt"
+                />
+                <button
+                  type="submit"
+                  class="ai-send-btn"
+                  [disabled]="aiLoading() || !aiPrompt().trim()"
+                  title="Send request to AI Assistant"
+                >
+                  <i class="pi pi-send"></i>
+                </button>
+              </form>
+            }
+          </section>
+        </div>
+
+        <!-- Collapse Sidebar Footer -->
+        <div class="sidebar-footer">
+          <button
+            type="button"
+            class="collapse-sidebar-btn"
+            (click)="toggleSidebar()"
+            title="Collapse sidebar"
+          >
+            <i class="pi pi-angle-double-left"></i>
+          </button>
         </div>
       </div>
-      <div class="preview-meta">
-        <span [class.active]="!!htmlCode().trim()">HTML</span>
-        <span [class.active]="!!cssCode().trim()">CSS</span>
-        <span [class.active]="!!jsCode().trim()">JavaScript</span>
+    }
+  </aside>
+
+  <!-- RIGHT WORKSPACE: CODE EDITOR + DRAGGABLE RESIZER + LIVE PREVIEW -->
+  <div #splitContainer class="split-panes-host">
+    @if (layoutMode() !== 'preview-full') {
+      <main
+        class="editor-column"
+        [style.flex-basis.%]="layoutMode() === 'split' ? splitRatio() : 100"
+      >
+        <app-html-code-editor
+          [htmlCode]="activeDoc().html"
+          [cssCode]="activeDoc().css"
+          [jsCode]="activeDoc().js"
+          [activeTab]="activeTab()"
+          [viewMode]="viewMode()"
+          [documentId]="activeDoc().id"
+          (activeTabChange)="activeTab.set($event)"
+          (codeChange)="onEditorCodeChange($event)"
+        />
+      </main>
+    }
+
+    @if (layoutMode() === 'split') {
+      <div
+        class="split-resizer"
+        [class.active]="isResizingSplit()"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize code editor and live preview panels"
+        title="Drag to resize • Double-click to reset"
+        (mousedown)="startSplitResize($event)"
+        (dblclick)="resetSplitRatio()"
+      >
+        <span class="resizer-grip"></span>
       </div>
-      <div class="iframe-wrapper">
+    }
+
+    @if (layoutMode() !== 'code-full') {
+      <section class="preview-column" aria-label="Live Preview">
+        @if (layoutMode() === 'preview-full') {
+          <button
+            type="button"
+            class="floating-exit-full-btn"
+            (click)="setLayoutMode('split')"
+            title="Return to Split View"
+          >
+            <i class="pi pi-th-large"></i>
+            <span>Split View</span>
+          </button>
+        }
+
+        @if (previewError()) {
+          <div class="preview-error-banner" role="alert">
+            <i class="pi pi-exclamation-triangle"></i>
+            <span class="error-text">{{ previewError() }}</span>
+            <button type="button" class="dismiss-err-btn" (click)="previewError.set(null)">
+              <i class="pi pi-times"></i>
+            </button>
+          </div>
+        }
+
         <iframe
           #previewFrame
-          id="html-preview-frame"
-          title="HTML Preview"
-          sandbox="allow-scripts allow-same-origin"
+          class="preview-iframe"
+          title="HTML Live Preview"
+          sandbox="allow-scripts allow-modals"
         ></iframe>
+      </section>
+    }
+  </div>
+
+  <!-- AI PROPOSAL REVIEW MODAL -->
+  @if (activeProposal(); as proposal) {
+    <div class="modal-backdrop" (click)="closeProposalReview()">
+      <div class="proposal-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="modal-ai-badge"><i class="pi pi-sparkles"></i> AI Proposed Changes</span>
+            <h3>Review before applying</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="closeProposalReview()">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+
+        <p class="proposal-summary">{{ proposal.summary }}</p>
+
+        <div class="proposal-tabs">
+          <button
+            type="button"
+            [class.active]="proposalPreviewTab() === 'html'"
+            (click)="proposalPreviewTab.set('html')"
+          >
+            HTML
+          </button>
+          <button
+            type="button"
+            [class.active]="proposalPreviewTab() === 'css'"
+            (click)="proposalPreviewTab.set('css')"
+          >
+            CSS
+          </button>
+          <button
+            type="button"
+            [class.active]="proposalPreviewTab() === 'js'"
+            (click)="proposalPreviewTab.set('js')"
+          >
+            JavaScript
+          </button>
+        </div>
+
+        <pre class="proposal-code-box">{{
+          proposalPreviewTab() === 'html'
+            ? proposal.html
+            : proposalPreviewTab() === 'css'
+              ? proposal.css
+              : proposal.js || '// No JavaScript changes'
+        }}</pre>
+
+        <div class="modal-footer">
+          <button type="button" class="modal-btn secondary" (click)="rejectAiProposal(proposal)">
+            Reject
+          </button>
+          <button type="button" class="modal-btn primary" (click)="applyAiProposal(proposal)">
+            <i class="pi pi-check"></i>
+            Apply Changes
+          </button>
+        </div>
       </div>
     </div>
-  </div>
+  }
+
+  <!-- CONFIRMATION MODAL (Tag Manager Delete/Replace, Clear, Delete Doc) -->
+  @if (confirmDialog(); as dialog) {
+    <div class="modal-backdrop" (click)="closeConfirmDialog()">
+      <div class="confirm-modal" (click)="$event.stopPropagation()">
+        <h3>{{ dialog.title }}</h3>
+        <p>{{ dialog.message }}</p>
+        <div class="modal-footer">
+          <button type="button" class="modal-btn secondary" (click)="closeConfirmDialog()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="modal-btn"
+            [class.danger]="dialog.variant === 'danger'"
+            [class.primary]="dialog.variant === 'primary'"
+            (click)="dialog.onConfirm()"
+          >
+            {{ dialog.confirmLabel }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
 </div>

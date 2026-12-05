@@ -1,0 +1,150 @@
+<div class="code-editor-shell" [class.mono-mode]="viewMode() === 'mono'">
+  <div class="editor-tab-strip" role="tablist" aria-label="Code language tabs">
+    <div class="tab-group">
+      <button
+        type="button"
+        role="tab"
+        class="lang-tab"
+        [class.active]="activeTab() === 'html'"
+        [attr.aria-selected]="activeTab() === 'html'"
+        (click)="selectTab('html')"
+      >
+        <span class="tab-dot html-dot"></span>
+        HTML
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="lang-tab"
+        [class.active]="activeTab() === 'css'"
+        [attr.aria-selected]="activeTab() === 'css'"
+        (click)="selectTab('css')"
+      >
+        <span class="tab-dot css-dot"></span>
+        CSS
+        @if (cssCode().trim()) {
+          <span class="has-content-pip" title="Contains CSS"></span>
+        }
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="lang-tab"
+        [class.active]="activeTab() === 'js'"
+        [attr.aria-selected]="activeTab() === 'js'"
+        (click)="selectTab('js')"
+      >
+        <span class="tab-dot js-dot"></span>
+        JavaScript
+        @if (jsCode().trim()) {
+          <span class="has-content-pip" title="Contains JavaScript"></span>
+        }
+      </button>
+    </div>
+
+    @if (hasCollapsedBlocks()) {
+      <button
+        type="button"
+        class="unfold-banner-btn"
+        (click)="expandAll()"
+        title="Expand all collapsed blocks to resume direct editing"
+      >
+        <i class="pi pi-arrows-v"></i>
+        Expand all to edit
+      </button>
+    }
+  </div>
+
+  <div class="editor-viewport">
+    <!-- Gutter: Line numbers + fold chevrons -->
+    <div #gutterLayer class="editor-gutter" aria-hidden="true">
+      <div class="gutter-inner">
+        @for (line of visibleLines(); track line.lineIndex) {
+          <div
+            class="gutter-row"
+            [class.active-row]="line.lineIndex === activeLineIndex() && !hasCollapsedBlocks()"
+          >
+            <span class="line-num">{{ line.lineNumber }}</span>
+            @if (line.foldRange) {
+              <button
+                type="button"
+                class="fold-btn"
+                [class.collapsed]="line.isCollapsed"
+                (click)="toggleFold(line.lineIndex, $event)"
+                [title]="line.isCollapsed ? 'Expand ' + line.foldRange.label : 'Collapse ' + line.foldRange.label"
+              >
+                <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  @if (line.isCollapsed) {
+                    <polyline points="6 4 10 8 6 12" />
+                  } @else {
+                    <polyline points="4 6 8 10 12 6" />
+                  }
+                </svg>
+              </button>
+            } @else {
+              <span class="fold-spacer"></span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Code canvas -->
+    <div class="editor-canvas">
+      <!-- Syntax Highlight Layer -->
+      <div
+        #highlightLayer
+        class="highlight-layer"
+        [class.interactive-folded]="hasCollapsedBlocks()"
+      >
+        <div class="highlight-inner">
+          @for (line of visibleLines(); track line.lineIndex) {
+            <div
+              class="code-line"
+              [class.active-row]="line.lineIndex === activeLineIndex() && !hasCollapsedBlocks()"
+              (click)="hasCollapsedBlocks() ? focusLineForEditing(line.lineIndex) : null"
+            >
+              @for (guide of line.indentGuides; track guide) {
+                <span class="indent-guide" [style.left.ch]="guide * 2"></span>
+              }
+              @for (tok of line.tokens; track $index) {
+                <span [class]="tok.cssClass">{{ tok.text }}</span>
+              }
+              @if (line.isCollapsed) {
+                <button
+                  type="button"
+                  class="collapsed-pill"
+                  (click)="toggleFold(line.lineIndex, $event)"
+                  title="Click to expand collapsed block"
+                >
+                  ··· {{ line.hiddenLineCount }} {{ line.hiddenLineCount === 1 ? 'line' : 'lines' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Editable transparent textarea (active when unfolded) -->
+      @if (!hasCollapsedBlocks()) {
+        <textarea
+          #codeTextarea
+          class="code-input-layer"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          wrap="off"
+          [value]="activeCode()"
+          [placeholder]="placeholderText()"
+          (input)="onTextareaInput($event)"
+          (scroll)="onTextareaScroll()"
+          (keydown)="onTextareaKeydown($event)"
+          (keyup)="onTextareaKeyup($event)"
+          (click)="onTextareaClick($event)"
+          aria-label="Code editor"
+        ></textarea>
+      }
+    </div>
+  </div>
+</div>

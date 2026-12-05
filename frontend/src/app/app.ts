@@ -1,8 +1,9 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterOutlet, Router, NavigationEnd } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { NavbarComponent } from './shared/components/navbar/navbar.component';
 import { AiCharacterAssistantComponent } from './shared/components/ai-character-assistant/ai-character-assistant.component';
+import { LayoutStateService } from './core/services/layout-state.service';
 import { filter } from 'rxjs';
 
 @Component({
@@ -10,8 +11,8 @@ import { filter } from 'rxjs';
   standalone: true,
   imports: [RouterOutlet, NavbarComponent, CommonModule, AiCharacterAssistantComponent],
   template: `
-    <app-navbar *ngIf="!isFullScreen" />
-    <main class="main-content" [class.full-screen]="isFullScreen">
+    <app-navbar *ngIf="!isFullScreen()" />
+    <main class="main-content" [class.full-screen]="isFullScreen()">
       <router-outlet />
     </main>
     <app-ai-character-assistant *ngIf="!hideFloatingAssistant" />
@@ -36,7 +37,11 @@ import { filter } from 'rxjs';
   `],
 })
 export class App {
-  isFullScreen = false;
+  private readonly routeFullScreen = signal<boolean>(false);
+  private readonly layoutState = inject(LayoutStateService);
+  readonly isFullScreen = computed(
+    () => this.routeFullScreen() || this.layoutState.manualFullScreen(),
+  );
   hideFloatingAssistant = false;
   router = inject(Router);
 
@@ -45,18 +50,21 @@ export class App {
     this.router.events.pipe(
       filter(event => event instanceof NavigationEnd)
     ).subscribe((event: any) => {
+      this.layoutState.resetManualFullScreen();
       this.checkFullScreen(event.urlAfterRedirects);
     });
   }
 
   private checkFullScreen(url: string) {
-    this.hideFloatingAssistant = url.includes('/ai-girl-chat');
-    this.isFullScreen =
+    this.hideFloatingAssistant =
+      url.includes('/ai-girl-chat') || url.includes('/html-viewer');
+    this.routeFullScreen.set(
       url.includes('/ai-girl-chat') ||
       url.includes('/free-billing') ||
       url.includes('/lodge-booking') ||
       url.includes('/easy-documents') ||
       url.includes('/billing-templates') ||
-      url.includes('/goal-quest');
+      url.includes('/goal-quest')
+    );
   }
 }
