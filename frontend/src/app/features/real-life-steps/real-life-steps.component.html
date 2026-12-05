@@ -1,0 +1,570 @@
+<div class="rls-workspace">
+  <!-- Hidden Excel Upload Input -->
+  <input
+    #excelInput
+    type="file"
+    accept=".xlsx,.xls"
+    class="visually-hidden"
+    (change)="onExcelSelected($event)"
+  />
+
+  <!-- TOP HEADER BAR (matching screenshot) -->
+  <header class="rls-header">
+    <div class="header-brand">
+      <div class="brand-dice-box">🎲</div>
+      <div>
+        <h1>Real Life Steps Game</h1>
+        <p>A multiplayer strategic board game inspired by life's ups and downs.</p>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <span class="pill-btn active-pill">
+        <i class="pi pi-trophy"></i> Life Journey
+      </span>
+      <button
+        type="button"
+        class="pill-btn"
+        [class.active-pill]="isFullScreen()"
+        (click)="toggleWorkspaceFullScreen()"
+      >
+        <i
+          class="pi"
+          [class.pi-window-minimize]="isFullScreen()"
+          [class.pi-window-maximize]="!isFullScreen()"
+        ></i>
+        <span>{{ isFullScreen() ? 'Exit Full Screen' : 'Full Screen' }}</span>
+      </button>
+      <a class="pill-btn" routerLink="/real-life-steps/number-chess-battle">
+        <i class="pi pi-bolt"></i> Number Chess Battle
+      </a>
+      <a class="pill-btn" routerLink="/real-life-steps/custom-board-creator">
+        <i class="pi pi-palette"></i> Custom Board Creator
+      </a>
+      <button type="button" class="pill-btn" (click)="openSaveLoadModal()">
+        <i class="pi pi-save"></i> Save / Load
+      </button>
+      <button type="button" class="pill-btn danger-pill" (click)="showResetConfirm.set(true)">
+        <i class="pi pi-refresh"></i> End & Reset Game
+      </button>
+    </div>
+  </header>
+
+  <!-- 3-SECTION GAME DASHBOARD -->
+  <div class="rls-dashboard-grid">
+    <!-- A. LEFT PANEL: GAME SETUP, PLAYERS, GAME OPTIONS -->
+    <aside class="left-panel">
+      <!-- Game Setup Card -->
+      <section class="rls-card">
+        <div class="card-title"><i class="pi pi-cog"></i> Game Setup</div>
+
+        <div class="setup-2col">
+          <div class="field">
+            <label>Number of Players</label>
+            <select
+              [ngModel]="playerCount()"
+              (ngModelChange)="onPlayerCountChange($event)"
+            >
+              <option [value]="2">2 Players</option>
+              <option [value]="3">3 Players</option>
+              <option [value]="4">4 Players</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tokens per Player</label>
+            <select
+              [ngModel]="tokensPerPlayer()"
+              (ngModelChange)="tokensPerPlayer.set(+$event)"
+            >
+              <option [value]="1">1 Token</option>
+              <option [value]="2">2 Tokens</option>
+              <option [value]="3">3 Tokens</option>
+              <option [value]="4">4 Tokens</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Game Name</label>
+          <input
+            type="text"
+            [ngModel]="gameName()"
+            (ngModelChange)="gameName.set($event)"
+            placeholder="Life Journey Game"
+          />
+        </div>
+
+        <button type="button" class="start-game-btn" (click)="startNewGame()">
+          <i class="pi pi-play"></i> Start New Game
+        </button>
+      </section>
+
+      <!-- Players Card -->
+      <section class="rls-card">
+        <div class="card-title">
+          <i class="pi pi-users"></i> Players ({{ gameState().players.length }})
+        </div>
+
+        <div class="players-list">
+          @for (p of gameState().players; track p.id; let idx = $index) {
+            <div
+              class="player-card"
+              [class.current-player]="idx === gameState().currentPlayerIndex"
+              [style.border-left-color]="p.color"
+            >
+              <div class="player-avatar" [style.background]="p.color">
+                <i class="pi pi-user"></i>
+              </div>
+
+              <div class="player-info">
+                <div class="player-name-row">
+                  @if (renamingPlayerId() === p.id) {
+                    <input
+                      type="text"
+                      class="rename-player-input"
+                      [ngModel]="renamePlayerDraft()"
+                      (ngModelChange)="renamePlayerDraft.set($event)"
+                      (keydown.enter)="commitRenamePlayer(p.id)"
+                      (blur)="commitRenamePlayer(p.id)"
+                      autofocus
+                    />
+                  } @else {
+                    <strong>{{ p.name }}</strong>
+                    <button
+                      type="button"
+                      class="edit-name-btn"
+                      (click)="startRenamePlayer(p)"
+                      title="Edit player name"
+                    >
+                      <i class="pi pi-pencil"></i>
+                    </button>
+                  }
+
+                  @if (idx === gameState().currentPlayerIndex) {
+                    <span class="current-badge">👑 Current</span>
+                  }
+                  @if (p.skipNextTurn) {
+                    <span class="skip-badge">⏸ Skip</span>
+                  }
+                </div>
+                <div class="player-balance">Balance: <strong>₹ {{ p.money }}</strong></div>
+                <div class="player-sub">
+                  Cell {{ getPlayerLeadPosition(p) }}
+                  @if (p.investments > 0) {
+                    · Inv: ₹{{ p.investments }}
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+
+      <!-- Game Options & Excel Rules Card -->
+      <section class="rls-card">
+        <div class="card-title"><i class="pi pi-sliders-h"></i> Game Options</div>
+
+        <div class="options-list">
+          <label class="option-toggle">
+            <span><i class="pi pi-volume-up"></i> Sound Effects</span>
+            <input
+              type="checkbox"
+              class="toggle-switch"
+              [checked]="soundEnabled()"
+              (change)="soundEnabled.set($any($event.target).checked)"
+            />
+          </label>
+          <label class="option-toggle">
+            <span><i class="pi pi-sparkles"></i> Animations</span>
+            <input
+              type="checkbox"
+              class="toggle-switch"
+              [checked]="animationsEnabled()"
+              (change)="animationsEnabled.set($any($event.target).checked)"
+            />
+          </label>
+          <label class="option-toggle">
+            <span><i class="pi pi-info-circle"></i> Show Cell Info on Hover</span>
+            <input
+              type="checkbox"
+              class="toggle-switch"
+              [checked]="showCellInfoOnHover()"
+              (change)="showCellInfoOnHover.set($any($event.target).checked)"
+            />
+          </label>
+          <label class="option-toggle">
+            <span><i class="pi pi-check-square"></i> Confirm Before Action</span>
+            <input
+              type="checkbox"
+              class="toggle-switch"
+              [checked]="confirmBeforeAction()"
+              (change)="confirmBeforeAction.set($any($event.target).checked)"
+            />
+          </label>
+        </div>
+
+        <div class="excel-rules-row">
+          <button type="button" class="mini-rule-btn" (click)="downloadExcelRules()">
+            <i class="pi pi-download"></i> Excel Rules
+          </button>
+          <button type="button" class="mini-rule-btn" (click)="triggerExcelUpload()">
+            <i class="pi pi-upload"></i> Upload Rules
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- B. CENTER PANEL: NUMBERED SERPENTINE GAME BOARD -->
+    <main #boardViewport class="center-board-panel">
+      <div class="goal-banner">
+        <span class="goal-text">🎯 Goal: Reach the final cell (100) with maximum money!</span>
+        <div class="board-zoom-tools">
+          <button type="button" (click)="zoomOut()" title="Zoom Out">−</button>
+          <span>{{ (zoomLevel() * 100).toFixed(0) }}%</span>
+          <button type="button" (click)="zoomIn()" title="Zoom In">+</button>
+          <button type="button" (click)="resetZoom()" title="Fit / Reset Zoom">Fit</button>
+          <button
+            type="button"
+            (click)="toggleNativeBoardFullscreen()"
+            title="Full Screen Board"
+          >
+            <i class="pi pi-arrows-alt"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Board Grid Wrapper -->
+      <div class="board-scroll-canvas">
+        <div
+          class="serpentine-board"
+          [style.transform]="'scale(' + zoomLevel() + ')'"
+          [class.no-anim]="!animationsEnabled()"
+        >
+          @for (cell of serpentineCells(); track cell.position) {
+            @let cellTokens = tokensByCell().get(cell.position) ?? [];
+            <div
+              class="board-cell"
+              [class]="getCellCategoryClass(cell)"
+              [class.active-player-cell]="isActivePlayerCell(cell.position)"
+              [class.dest-preview-cell]="isDestinationPreviewCell(cell.position)"
+              (mouseenter)="hoveredCell.set(cell)"
+              (mouseleave)="hoveredCell.set(null)"
+              (click)="selectedCell.set(selectedCell()?.position === cell.position ? null : cell)"
+            >
+              <span class="cell-num">{{ cell.position }}</span>
+
+              @if (cell.image) {
+                <span class="cell-emoji">{{ cell.image }}</span>
+              }
+
+              @if (cell.actionType !== 'None' || cell.position === 1 || cell.position === 100 || cell.eventType === 'SafeZone') {
+                <span class="cell-short-title">{{ cell.title }}</span>
+              }
+
+              <!-- Player Tokens inside Cell -->
+              @if (cellTokens.length > 0) {
+                <div class="cell-tokens-layer">
+                  @for (tk of cellTokens; track tk.playerId + tk.tokenId) {
+                    <span
+                      class="board-token-pawn"
+                      [class.current-pawn]="tk.isCurrentPlayer"
+                      [style.background]="tk.color"
+                      [title]="tk.playerName + ' (' + tk.tokenId + ')'"
+                    >
+                      {{ tk.playerId }}
+                    </span>
+                  }
+                </div>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Cell Inspector Bar (Hover or Click Details) -->
+      @if (inspectedCell(); as ic) {
+        <div class="cell-inspector-bar">
+          <strong>Cell {{ ic.position }} — {{ ic.title }}</strong>
+          <span>{{ gameService.describeCellAction(ic) }}</span>
+          @if (selectedCell()) {
+            <button type="button" class="close-insp" (click)="selectedCell.set(null)">×</button>
+          }
+        </div>
+      }
+
+      <!-- Cell Types & Actions Legend Strip (matching screenshot) -->
+      <div class="legend-strip">
+        <span class="legend-title">Cell Types & Actions</span>
+        <div class="legend-pills">
+          <span class="leg-pill green">💰 <b>Gain Money</b> (Salary, Bonus)</span>
+          <span class="leg-pill red">🧾 <b>Lose Money</b> (Tax, Fine, Theft)</span>
+          <span class="leg-pill blue">⏩ <b>Move</b> (Forward / Backward)</span>
+          <span class="leg-pill purple">⏸️ <b>Hold / Skip</b> (Miss next turn)</span>
+          <span class="leg-pill gold">🏆 <b>Special</b> (Start / Goal / Safe)</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- C. RIGHT PANEL: GAMEPLAY CONTROLS, MOVEMENT CONFIRM, RECENT EVENTS -->
+    <aside class="right-panel">
+      <!-- Current Turn & Dice Card -->
+      <section class="rls-card turn-card">
+        <div class="turn-header">
+          <span class="turn-player-dot" [style.background]="currentPlayer()?.color || '#6d28d9'"></span>
+          <span>Current Turn:</span>
+          <strong [style.color]="currentPlayer()?.color || '#6d28d9'">
+            {{ currentPlayer()?.name || 'Start Game' }}
+          </strong>
+        </div>
+
+        @if (currentPlayer(); as cp) {
+          <div class="turn-meta-row">
+            <span>Balance: <b>₹{{ cp.money }}</b></span>
+            <span>Position: <b>Cell {{ getPlayerLeadPosition(cp) }}</b></span>
+          </div>
+        }
+
+        <div class="dice-stage">
+          <div class="dice-cube" [class.rolling]="isRolling()">
+            {{ isRolling() ? '🎲' : (rolledDiceValue() ?? gameState().diceValue ?? '🎲') }}
+          </div>
+          <button
+            type="button"
+            class="roll-dice-btn"
+            [disabled]="!gameState().isStarted || !!gameState().winner || isRolling() || !!pendingMove()"
+            (click)="rollDice()"
+          >
+            <i class="pi pi-sync" [class.pi-spin]="isRolling()"></i>
+            <span>{{ isRolling() ? 'Rolling...' : 'Roll Dice' }}</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Movement Confirmation Card -->
+      @if (pendingMove(); as pm) {
+        <section class="rls-card confirm-move-card">
+          <div class="cm-header">
+            <span class="cm-dice-badge">{{ pm.diceValue }}</span>
+            <div>
+              <strong>Move {{ pm.diceValue }} Steps</strong>
+              <p>
+                You rolled a {{ pm.diceValue }}. Advance from Cell {{ pm.fromPosition }} to Cell
+                {{ pm.destinationPosition }}.
+              </p>
+            </div>
+          </div>
+
+          @if (activePlayerTokens().length > 1) {
+            <div class="token-selector-row">
+              <span>Select Token:</span>
+              @for (tk of activePlayerTokens(); track tk.id) {
+                <button
+                  type="button"
+                  class="tok-pick-btn"
+                  [class.selected]="selectedTokenId() === tk.id"
+                  (click)="selectPendingToken(tk.id)"
+                >
+                  {{ tk.id }} (Cell {{ tk.position }})
+                </button>
+              }
+            </div>
+          }
+
+          <div class="cm-preview-note">
+            Destination: <strong>Cell {{ pm.destinationPosition }} ({{ pm.destinationCell.title }})</strong>
+            — {{ pm.expectedActionText }}
+          </div>
+
+          <div class="cm-actions">
+            <button type="button" class="move-confirm-btn" (click)="confirmPendingMove()">
+              → Move Player
+            </button>
+            <button type="button" class="move-cancel-btn" (click)="cancelPendingMove()">
+              Cancel
+            </button>
+          </div>
+        </section>
+      }
+
+      <!-- Last Cell Action Result Card -->
+      @if (gameState().lastAction; as act) {
+        <section class="rls-card action-result-card" [class]="'res-' + act.kind">
+          <div class="ar-icon">
+            @switch (act.kind) {
+              @case ('gain') { 💰 }
+              @case ('loss') { ⚠️ }
+              @case ('move') { ⏩ }
+              @case ('hold') { ⏸️ }
+              @case ('win') { 🏆 }
+              @default { 📍 }
+            }
+          </div>
+          <div>
+            <strong>Cell {{ act.cellNumber }} – {{ act.cellTitle }}</strong>
+            <p>{{ act.description }}</p>
+          </div>
+        </section>
+      }
+
+      <!-- Recent Game Events Card -->
+      <section class="rls-card events-card">
+        <div class="events-header">
+          <span class="card-title"><i class="pi pi-list"></i> Recent Game Events</span>
+          <button type="button" class="view-all-btn" (click)="showAllEventsModal.set(true)">
+            View All
+          </button>
+        </div>
+
+        <div class="events-list">
+          @for (ev of (gameState().events ?? []).slice(0, 6); track ev.id) {
+            <div class="event-row">
+              <span class="ev-dot" [style.background]="ev.playerColor"></span>
+              <span class="ev-text">{{ ev.message }}</span>
+              <span class="ev-time">{{ ev.timestamp }}</span>
+            </div>
+          } @empty {
+            <div class="empty-events">Roll the dice to start recording events.</div>
+          }
+        </div>
+      </section>
+
+      <!-- Compact Game Statistics Card -->
+      <section class="rls-card stats-card">
+        <div class="card-title"><i class="pi pi-chart-line"></i> Game Summary</div>
+        <div class="stats-grid">
+          <div class="stat-box"><span>Turns</span><strong>{{ gameState().totalTurns ?? 0 }}</strong></div>
+          <div class="stat-box"><span>Rolls</span><strong>{{ gameState().totalDiceRolls ?? 0 }}</strong></div>
+          <div class="stat-box green"><span>Gained</span><strong>₹{{ gameState().totalMoneyGained ?? 0 }}</strong></div>
+          <div class="stat-box red"><span>Lost</span><strong>₹{{ gameState().totalMoneyLost ?? 0 }}</strong></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- WINNER CELEBRATION MODAL -->
+  @if (gameState().winner; as winnerName) {
+    <div class="modal-backdrop">
+      <div class="rls-modal winner-modal">
+        <div class="winner-trophy">🏆</div>
+        <h2>{{ winnerName }} Wins!</h2>
+        <p>Completed the Real Life Steps journey to Cell 100!</p>
+        <div class="rankings-list">
+          @for (p of rankedPlayers(); track p.id; let r = $index) {
+            <div class="rank-row">
+              <span>#{{ r + 1 }} {{ p.name }}</span>
+              <strong>₹{{ p.money + p.investments }} (Cash ₹{{ p.money }} + Inv ₹{{ p.investments }})</strong>
+            </div>
+          }
+        </div>
+        <button type="button" class="start-game-btn" (click)="startNewGame()">
+          Play Again
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- SAVE / LOAD MODAL -->
+  @if (showSaveLoadModal()) {
+    <div class="modal-backdrop" (click)="showSaveLoadModal.set(false)">
+      <div class="rls-modal" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h3>Save / Load Game</h3>
+          <button type="button" class="close-btn" (click)="showSaveLoadModal.set(false)">×</button>
+        </div>
+        <div class="save-input-row">
+          <input
+            type="text"
+            placeholder="Save label..."
+            [ngModel]="saveSlotLabel()"
+            (ngModelChange)="saveSlotLabel.set($event)"
+          />
+          <button type="button" class="move-confirm-btn" (click)="saveGameSlot()">Save Current</button>
+        </div>
+
+        <div class="saved-slots-list">
+          @for (slot of savedGames(); track slot.id) {
+            <div class="slot-row">
+              <div>
+                <strong>{{ slot.label }}</strong>
+                <span>{{ slot.savedAt }} · {{ slot.state.players.length }} players</span>
+              </div>
+              <div class="slot-btns">
+                <button type="button" class="mini-rule-btn" (click)="loadGameSlot(slot.id)">Load</button>
+                <button type="button" class="mini-rule-btn danger" (click)="deleteGameSlot(slot.id)">Delete</button>
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-events">No saved games yet.</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- EXCEL IMPORT PREVIEW MODAL -->
+  @if (pendingExcelPreview(); as prev) {
+    <div class="modal-backdrop" (click)="pendingExcelPreview.set(null)">
+      <div class="rls-modal" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h3>Preview Board Rules ({{ prev.fileName }})</h3>
+          <button type="button" class="close-btn" (click)="pendingExcelPreview.set(null)">×</button>
+        </div>
+        <p class="modal-sub">Validated {{ prev.changedCount }} cell rule(s) ready to apply.</p>
+        @if (prev.errors.length > 0) {
+          <div class="excel-errors">
+            @for (err of prev.errors; track $index) {
+              <div>{{ err }}</div>
+            }
+          </div>
+        }
+        <div class="modal-foot">
+          <button type="button" class="move-cancel-btn" (click)="pendingExcelPreview.set(null)">Cancel</button>
+          <button type="button" class="move-confirm-btn" (click)="confirmApplyExcelRules()">Apply Board Rules</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- RESET CONFIRMATION MODAL -->
+  @if (showResetConfirm()) {
+    <div class="modal-backdrop" (click)="showResetConfirm.set(false)">
+      <div class="rls-modal" (click)="$event.stopPropagation()">
+        <h3>End & Reset Game?</h3>
+        <p class="modal-sub">Current player positions, balances, and turn progress will be reset.</p>
+        <label class="keep-rules-check">
+          <input
+            type="checkbox"
+            [ngModel]="keepBoardRulesOnReset()"
+            (ngModelChange)="keepBoardRulesOnReset.set($event)"
+          />
+          Keep current custom board rules
+        </label>
+        <div class="modal-foot">
+          <button type="button" class="move-cancel-btn" (click)="showResetConfirm.set(false)">Cancel</button>
+          <button type="button" class="move-confirm-btn danger-bg" (click)="confirmResetGame()">Reset Game</button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ALL EVENTS MODAL -->
+  @if (showAllEventsModal()) {
+    <div class="modal-backdrop" (click)="showAllEventsModal.set(false)">
+      <div class="rls-modal" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h3>All Game Events ({{ (gameState().events ?? []).length }})</h3>
+          <button type="button" class="close-btn" (click)="showAllEventsModal.set(false)">×</button>
+        </div>
+        <div class="all-events-scroll">
+          @for (ev of gameState().events ?? []; track ev.id) {
+            <div class="event-row">
+              <span class="ev-dot" [style.background]="ev.playerColor"></span>
+              <span class="ev-text">{{ ev.message }}</span>
+              <span class="ev-time">{{ ev.timestamp }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>
