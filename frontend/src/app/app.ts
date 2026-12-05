@@ -60,7 +60,8 @@ export class App {
       url.includes('/ai-girl-chat') ||
       url.includes('/html-viewer') ||
       url.includes('/compare') ||
-      url.includes('/estimator');
+      url.includes('/estimator') ||
+      url.includes('/tax-calculator');
     this.routeFullScreen.set(
       url.includes('/ai-girl-chat') ||
       url.includes('/free-billing') ||

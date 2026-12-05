@@ -1,343 +1,1288 @@
-<div class="tax-page container">
-  <header class="page-header">
-    <div>
-      <span class="eyebrow">Tax Planning</span>
-      <h1>Tax Calculator</h1>
-      <p>
-        Estimate tax under old and new regimes, import Form 16 data, and review optimization suggestions in real time.
-      </p>
+<div class="tax-app-shell" [class.nav-collapsed]="navCollapsed()">
+  <!-- Hidden Form 16 File Input -->
+  <input
+    #form16Input
+    type="file"
+    multiple
+    accept=".pdf,.xlsx,.xls"
+    class="visually-hidden"
+    (change)="onForm16InputChange($event)"
+  />
+
+  <!-- LEFT PURPLE NAVIGATION RAIL -->
+  <aside class="tax-nav-rail">
+    <div class="rail-brand">
+      <div class="brand-glyph"><i class="pi pi-calculator"></i></div>
+      @if (!navCollapsed()) {
+        <span class="brand-name">U2Tools</span>
+      }
     </div>
-    <div class="header-actions">
-      <label class="btn btn-secondary btn-sm upload-btn">
-        <input type="file" accept=".xlsx,.xls" hidden (change)="onForm16Upload($event)" />
-        Upload Form 16
-      </label>
-      <span class="badge badge-active">{{ model.assessmentLabel }}</span>
-    </div>
-  </header>
 
-  <section class="hero-strip glass-card">
-    <div>
-      <h2>Current recommendation</h2>
-      <p>
-        {{ result.recommendedRegime === 'old' ? 'Old regime' : 'New regime' }}
-        is currently more tax-efficient for the provided data.
-      </p>
-    </div>
-    <div class="hero-metric">
-      <span class="hero-value">{{ getCurrency(result.taxSaving) }}</span>
-      <span class="hero-label">Potential tax difference</span>
-    </div>
-  </section>
+    <nav class="rail-menu">
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeNav() === 'calculator'"
+        (click)="activeNav.set('calculator')"
+      >
+        <i class="pi pi-calculator"></i>
+        @if (!navCollapsed()) {
+          <span>Tax Calculator</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeNav() === 'history'"
+        (click)="activeNav.set('history')"
+      >
+        <i class="pi pi-history"></i>
+        @if (!navCollapsed()) {
+          <span>Tax History</span>
+        }
+      </button>
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeNav() === 'templates'"
+        (click)="activeNav.set('templates')"
+      >
+        <i class="pi pi-clone"></i>
+        @if (!navCollapsed()) {
+          <span>Templates</span>
+        }
+      </button>
+    </nav>
 
-  <div class="content-grid">
-    <div class="form-column">
-      <section class="glass-card section-card">
-        <div class="section-head">
-          <div>
-            <h3>Profile & regime</h3>
-            <p>Choose taxpayer profile and how you want the calculator to compare regimes.</p>
+    <button
+      type="button"
+      class="rail-collapse-btn"
+      (click)="navCollapsed.set(!navCollapsed())"
+      [title]="navCollapsed() ? 'Expand Navigation' : 'Collapse Navigation'"
+    >
+      <i
+        class="pi"
+        [class.pi-angle-double-right]="navCollapsed()"
+        [class.pi-angle-double-left]="!navCollapsed()"
+      ></i>
+    </button>
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="tax-main">
+    <!-- TOP HEADER BAR -->
+    <header class="tax-header">
+      <div class="header-left">
+        <div class="header-icon-box"><i class="pi pi-calculator"></i></div>
+        <div>
+          <div class="title-row">
+            <h1>AI Tax Calculator</h1>
+            <span class="ai-powered-badge"><i class="pi pi-sparkles"></i> AI Powered</span>
           </div>
+          <p>
+            Calculate your income tax, optimize deductions, and get filing-ready results using Form 16 or detailed income, investment and loan details.
+          </p>
         </div>
-        <div class="form-grid three-col">
-          <label class="field">
-            <span>Residency status</span>
-            <select [(ngModel)]="model.residencyStatus" (ngModelChange)="onModelChange()">
-              <option value="resident">Resident</option>
-              <option value="nonResident">Non-resident</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Age category</span>
-            <select [(ngModel)]="model.ageCategory" (ngModelChange)="onModelChange()">
-              @for (option of ageOptions; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </label>
-          <label class="field">
-            <span>Employment type</span>
-            <select [(ngModel)]="model.employmentType" (ngModelChange)="onModelChange()">
-              @for (option of employmentOptions; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </label>
-          <label class="field full-span">
-            <span>View mode</span>
-            <select [(ngModel)]="model.regimePreference" (ngModelChange)="onModelChange()">
-              @for (option of regimeOptions; track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </label>
-        </div>
-      </section>
+      </div>
 
-      <section class="glass-card section-card">
-        <div class="section-head">
-          <div>
-            <h3>Income details</h3>
-            <p>Enter annual income heads used in the tax computation.</p>
-          </div>
-        </div>
-        <div class="form-grid three-col">
-          <label class="field">
-            <span>Gross salary</span>
-            <input type="number" [ngModel]="model.grossSalary" (ngModelChange)="setNumericField('grossSalary', $event)" />
-          </label>
-          <label class="field">
-            <span>Bonus / variable pay</span>
-            <input type="number" [ngModel]="model.bonusIncome" (ngModelChange)="setNumericField('bonusIncome', $event)" />
-          </label>
-          <label class="field">
-            <span>Perquisites</span>
-            <input type="number" [ngModel]="model.perquisites" (ngModelChange)="setNumericField('perquisites', $event)" />
-          </label>
-          <label class="field">
-            <span>Net house property income / loss</span>
-            <input type="number" [ngModel]="model.netHousePropertyIncome" (ngModelChange)="setNumericField('netHousePropertyIncome', $event)" />
-          </label>
-          <label class="field">
-            <span>Self-occupied home loan interest</span>
-            <input type="number" [ngModel]="model.selfOccupiedHomeLoanInterest" (ngModelChange)="setNumericField('selfOccupiedHomeLoanInterest', $event)" />
-          </label>
-          <label class="field">
-            <span>Business / professional income</span>
-            <input type="number" [ngModel]="model.businessIncome" (ngModelChange)="setNumericField('businessIncome', $event)" />
-          </label>
-          <label class="field">
-            <span>Capital gains</span>
-            <input type="number" [ngModel]="model.capitalGains" (ngModelChange)="setNumericField('capitalGains', $event)" />
-          </label>
-          <label class="field">
-            <span>Total interest income</span>
-            <input type="number" [ngModel]="model.interestIncome" (ngModelChange)="setNumericField('interestIncome', $event)" />
-          </label>
-          <label class="field">
-            <span>Savings interest eligible for 80TTA/TTB</span>
-            <input type="number" [ngModel]="model.savingsInterest" (ngModelChange)="setNumericField('savingsInterest', $event)" />
-          </label>
-          <label class="field">
-            <span>Dividend income</span>
-            <input type="number" [ngModel]="model.dividendIncome" (ngModelChange)="setNumericField('dividendIncome', $event)" />
-          </label>
-          <label class="field">
-            <span>Family pension</span>
-            <input type="number" [ngModel]="model.familyPension" (ngModelChange)="setNumericField('familyPension', $event)" />
-          </label>
-          <label class="field">
-            <span>Other income</span>
-            <input type="number" [ngModel]="model.otherIncome" (ngModelChange)="setNumericField('otherIncome', $event)" />
-          </label>
-        </div>
-      </section>
+      <div class="header-actions">
+        <button type="button" class="hdr-btn outline" (click)="startNewCalculation()">
+          <i class="pi pi-plus"></i><span>New Calculation</span>
+        </button>
+        <button type="button" class="hdr-btn outline" (click)="saveCalculation(false)">
+          <i class="pi pi-save"></i><span>Save</span>
+        </button>
+        <button type="button" class="hdr-btn outline" (click)="activeNav.set('history')">
+          <i class="pi pi-history"></i><span>Tax History</span>
+        </button>
 
-      <section class="glass-card section-card" *ngIf="model.employmentType === 'salaried'">
-        <div class="section-head">
-          <div>
-            <h3>Exemptions & payroll adjustments</h3>
-            <p>These values mainly improve the old regime computation for salaried taxpayers.</p>
-          </div>
-        </div>
-        <div class="form-grid three-col">
-          <label class="field">
-            <span>HRA exemption</span>
-            <input type="number" [ngModel]="model.hraExemption" (ngModelChange)="setNumericField('hraExemption', $event)" />
-          </label>
-          <label class="field">
-            <span>LTA exemption</span>
-            <input type="number" [ngModel]="model.ltaExemption" (ngModelChange)="setNumericField('ltaExemption', $event)" />
-          </label>
-          <label class="field">
-            <span>Other Section 10 exemptions</span>
-            <input type="number" [ngModel]="model.otherExemptions" (ngModelChange)="setNumericField('otherExemptions', $event)" />
-          </label>
-          <label class="field">
-            <span>Professional tax</span>
-            <input type="number" [ngModel]="model.professionalTax" (ngModelChange)="setNumericField('professionalTax', $event)" />
-          </label>
-        </div>
-      </section>
-
-      <section class="glass-card section-card">
-        <div class="section-head">
-          <div>
-            <h3>Investments under Section 80C</h3>
-            <p>Enter eligible investments. The calculator automatically caps the combined claim at INR 1,50,000.</p>
-          </div>
-        </div>
-        <div class="form-grid three-col">
-          @for (field of eightyCFields; track field.key) {
-            <label class="field">
-              <span>{{ field.label }}</span>
-              <input type="number" [ngModel]="getNumericField(field.key)" (ngModelChange)="setNumericField(field.key, $event)" />
-            </label>
+        <div class="report-dropdown-wrap">
+          <button
+            type="button"
+            class="hdr-btn primary"
+            (click)="showReportMenu.set(!showReportMenu())"
+          >
+            <i class="pi pi-download"></i>
+            <span>Download Report</span>
+            <i class="pi pi-chevron-down"></i>
+          </button>
+          @if (showReportMenu()) {
+            <div class="report-menu">
+              <button type="button" (click)="downloadPdf()">
+                <i class="pi pi-file-pdf"></i> Download PDF Report
+              </button>
+              <button type="button" (click)="downloadExcel()">
+                <i class="pi pi-file-excel"></i> Download Excel Report
+              </button>
+            </div>
           }
         </div>
-      </section>
 
-      <section class="glass-card section-card">
-        <div class="section-head">
-          <div>
-            <h3>Deductions & tax credits</h3>
-            <p>Cover NPS, insurance, donation, rent, disability, and paid-tax inputs.</p>
-          </div>
-        </div>
-        <div class="form-grid three-col">
-          @for (field of trackedDeductions; track field.key) {
-            <label class="field">
-              <span>{{ field.label }}</span>
-              <input type="number" [ngModel]="getNumericField(field.key)" (ngModelChange)="setNumericField(field.key, $event)" />
-            </label>
+        <button
+          type="button"
+          class="hdr-btn icon-only"
+          [class.active]="isFullScreen()"
+          (click)="toggleFullScreen()"
+          [title]="isFullScreen() ? 'Exit Full Screen' : 'Full Screen (Hide Header)'"
+        >
+          <i
+            class="pi"
+            [class.pi-window-minimize]="isFullScreen()"
+            [class.pi-window-maximize]="!isFullScreen()"
+          ></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: MAIN CALCULATOR WORKSPACE (STEPPER + INPUT + SUMMARY + AI ASSISTANT) -->
+    @if (activeNav() === 'calculator') {
+      <div class="tax-dashboard-grid">
+        <!-- 1. Vertical 6-Step Stepper -->
+        <nav class="step-rail" aria-label="Tax input steps">
+          @for (st of steps; track st.num) {
+            <button
+              type="button"
+              class="step-item"
+              [class.active]="activeStep() === st.num"
+              (click)="activeStep.set(st.num)"
+            >
+              <span class="step-num">{{ st.num }}</span>
+              <span class="step-label">{{ st.label }}</span>
+            </button>
           }
-          <label class="field">
-            <span>Donation eligibility</span>
-            <select [(ngModel)]="model.donationEligibility" (ngModelChange)="onModelChange()">
-              <option value="50">50% eligible</option>
-              <option value="100">100% eligible</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Donation amount</span>
-            <input type="number" [ngModel]="model.donationAmount" (ngModelChange)="setNumericField('donationAmount', $event)" />
-          </label>
-          <label class="field toggle-field">
-            <span>Parents are senior citizens</span>
-            <input type="checkbox" [(ngModel)]="model.parentsAreSenior" (ngModelChange)="onModelChange()" />
-          </label>
-          <label class="field">
-            <span>Disability deduction</span>
-            <select [(ngModel)]="model.disabilityType" (ngModelChange)="onModelChange()">
-              <option value="none">None</option>
-              <option value="disability">Disability</option>
-              <option value="severe">Severe disability</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>TDS already deducted</span>
-            <input type="number" [ngModel]="model.tdsDeducted" (ngModelChange)="setNumericField('tdsDeducted', $event)" />
-          </label>
-          <label class="field">
-            <span>Advance tax / self-assessment tax</span>
-            <input type="number" [ngModel]="model.advanceTaxPaid" (ngModelChange)="setNumericField('advanceTaxPaid', $event)" />
-          </label>
+        </nav>
+
+        <!-- 2. Left Input Column -->
+        <div class="input-column">
+          <!-- STEP 1: INPUT & IMPORT + TAX REGIME & PROFILE -->
+          @if (activeStep() === 1) {
+            <section class="tax-card">
+              <div class="card-step-header">
+                <span class="step-circle">1</span>
+                <h2>Input & Import Details</h2>
+              </div>
+              <p class="card-hint">Choose how you want to provide your details:</p>
+
+              <div class="input-mode-cards">
+                <button
+                  type="button"
+                  class="mode-card"
+                  [class.active]="inputMode() === 'form16'"
+                  (click)="inputMode.set('form16')"
+                >
+                  <i class="pi pi-file-pdf"></i>
+                  <span>Upload Form 16</span>
+                </button>
+                <button
+                  type="button"
+                  class="mode-card"
+                  [class.active]="inputMode() === 'manual'"
+                  (click)="inputMode.set('manual'); activeStep.set(2)"
+                >
+                  <i class="pi pi-pencil"></i>
+                  <span>Enter Details Manually</span>
+                </button>
+                <button
+                  type="button"
+                  class="mode-card"
+                  [class.active]="inputMode() === 'sample'"
+                  (click)="inputMode.set('sample')"
+                >
+                  <i class="pi pi-clone"></i>
+                  <span>Use Sample / Template</span>
+                </button>
+              </div>
+
+              @if (inputMode() === 'form16') {
+                <div
+                  class="dropzone"
+                  [class.drag-over]="isDragOver()"
+                  (dragover)="onDragOver($event)"
+                  (dragleave)="onDragLeave()"
+                  (drop)="onForm16Drop($event)"
+                >
+                  <i class="pi pi-cloud-upload drop-icon"></i>
+                  <p>Drag & drop your Form 16 (PDF / XLSX) here</p>
+                  <span>or</span>
+                  <button
+                    type="button"
+                    class="choose-file-btn"
+                    [disabled]="isExtractingForm16()"
+                    (click)="triggerForm16Picker()"
+                  >
+                    <i
+                      class="pi"
+                      [class.pi-spin]="isExtractingForm16()"
+                      [class.pi-spinner]="isExtractingForm16()"
+                      [class.pi-upload]="!isExtractingForm16()"
+                    ></i>
+                    <span>{{ isExtractingForm16() ? 'Extracting...' : 'Choose File' }}</span>
+                  </button>
+                  <small>Supported: PDF, XLSX (Max 20 MB)</small>
+                </div>
+
+                @for (doc of uploadedDocs(); track doc.id) {
+                  <div class="uploaded-doc-row">
+                    <span class="pdf-badge">PDF</span>
+                    <div class="doc-meta">
+                      <strong>{{ doc.name }}</strong>
+                      <span>{{ formatFileSize(doc.size) }} · {{ doc.uploadedAt }}</span>
+                    </div>
+                    <button type="button" class="icon-btn" (click)="previewDoc.set(doc)" title="Preview text">
+                      <i class="pi pi-eye"></i>
+                    </button>
+                    <button type="button" class="icon-btn danger" (click)="removeUploadedDoc(doc.id)" title="Remove">
+                      <i class="pi pi-trash"></i>
+                    </button>
+                  </div>
+                }
+
+                @if (uploadedDocs().length > 0) {
+                  <div class="f16-success-banner">
+                    <div>
+                      <strong><i class="pi pi-check-circle"></i> Form 16 processed!</strong>
+                      <span>Review & confirm extracted values or edit any step.</span>
+                    </div>
+                    @if (pendingForm16Review()) {
+                      <button type="button" class="review-f16-btn" (click)="pendingForm16Review.set(pendingForm16Review())">
+                        View Extracted Data
+                      </button>
+                    }
+                  </div>
+                }
+              }
+
+              @if (inputMode() === 'sample') {
+                <div class="sample-mini-list">
+                  @for (sp of sampleProfiles; track sp.id) {
+                    <button type="button" class="sample-mini-btn" (click)="applySampleProfile(sp)">
+                      <strong>{{ sp.name }}</strong>
+                      <span>{{ sp.description }}</span>
+                    </button>
+                  }
+                </div>
+              }
+            </section>
+
+            <!-- Tax Regime & Profile Card -->
+            <section class="tax-card">
+              <div class="card-sub-title">
+                <i class="pi pi-id-card"></i>
+                <h3>Tax Regime & Profile</h3>
+              </div>
+
+              <div class="profile-grid">
+                <div class="field">
+                  <label>Financial Year (FY) *</label>
+                  <select
+                    [ngModel]="model().financialYear"
+                    (ngModelChange)="setFinancialYear($event)"
+                  >
+                    @for (fy of fyList; track fy.fy) {
+                      <option [value]="fy.fy">FY {{ fy.fy }}</option>
+                    }
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label>Assessment Year (AY)</label>
+                  <input type="text" [value]="result().fyRules.ay" readonly />
+                </div>
+
+                <div class="field full-span">
+                  <label>Tax Calculation Mode *</label>
+                  <div class="regime-radio-row">
+                    <label class="radio-pill" [class.active]="model().regimePreference === 'compare'">
+                      <input
+                        type="radio"
+                        name="regimePref"
+                        value="compare"
+                        [ngModel]="model().regimePreference"
+                        (ngModelChange)="updateField('regimePreference', $event)"
+                      />
+                      <span>Compare Both</span>
+                    </label>
+                    <label class="radio-pill" [class.active]="model().regimePreference === 'old'">
+                      <input
+                        type="radio"
+                        name="regimePref"
+                        value="old"
+                        [ngModel]="model().regimePreference"
+                        (ngModelChange)="updateField('regimePreference', $event)"
+                      />
+                      <span>Old Regime</span>
+                    </label>
+                    <label class="radio-pill" [class.active]="model().regimePreference === 'new'">
+                      <input
+                        type="radio"
+                        name="regimePref"
+                        value="new"
+                        [ngModel]="model().regimePreference"
+                        (ngModelChange)="updateField('regimePreference', $event)"
+                      />
+                      <span>New Regime</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label>Residential Status *</label>
+                  <select
+                    [ngModel]="model().residencyStatus"
+                    (ngModelChange)="updateField('residencyStatus', $event)"
+                  >
+                    <option value="resident">Resident</option>
+                    <option value="nonResident">Non-Resident (NRI)</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label>Age Category *</label>
+                  <select
+                    [ngModel]="model().ageCategory"
+                    (ngModelChange)="updateField('ageCategory', $event)"
+                  >
+                    <option value="below60">Below 60 years</option>
+                    <option value="senior">Senior (60–79)</option>
+                    <option value="superSenior">Super Senior (80+)</option>
+                  </select>
+                </div>
+
+                <div class="field full-span">
+                  <label>Employment Type *</label>
+                  <select
+                    [ngModel]="model().employmentCategory || 'salaried'"
+                    (ngModelChange)="setEmploymentCategory($event)"
+                  >
+                    <option value="salaried">Salaried Employee</option>
+                    <option value="pensioner">Pensioner</option>
+                    <option value="selfEmployed">Self-Employed / Business Owner</option>
+                  </select>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="calculate-cta-btn"
+                (click)="activeSummaryTab.set('breakdown')"
+              >
+                <i class="pi pi-calculator"></i>
+                <span>Calculate Tax</span>
+              </button>
+            </section>
+          }
+
+          <!-- STEP 2: INCOME DETAILS + EXEMPTIONS -->
+          @if (activeStep() === 2) {
+            <section class="tax-card">
+              <div class="card-step-header">
+                <span class="step-circle">2</span>
+                <h2>Income Details (INR)</h2>
+              </div>
+              <div class="form-2col">
+                @if (model().employmentCategory !== 'selfEmployed') {
+                  <div class="field">
+                    <label>Gross Salary</label>
+                    <input type="number" min="0" [ngModel]="model().grossSalary" (ngModelChange)="setNumericField('grossSalary', $event)" />
+                  </div>
+                  <div class="field">
+                    <label>Bonus / Variable Pay</label>
+                    <input type="number" min="0" [ngModel]="model().bonusIncome" (ngModelChange)="setNumericField('bonusIncome', $event)" />
+                  </div>
+                  <div class="field">
+                    <label>Perquisites (Sec 17(2))</label>
+                    <input type="number" min="0" [ngModel]="model().perquisites" (ngModelChange)="setNumericField('perquisites', $event)" />
+                  </div>
+                }
+                <div class="field">
+                  <label>Business / Professional Income</label>
+                  <input type="number" min="0" [ngModel]="model().businessIncome" (ngModelChange)="setNumericField('businessIncome', $event)" />
+                </div>
+                <div class="field">
+                  <label>Net House Property Income / Loss</label>
+                  <input type="number" [ngModel]="model().netHousePropertyIncome" (ngModelChange)="setNumericField('netHousePropertyIncome', $event)" />
+                </div>
+                <div class="field">
+                  <label>Self-Occupied Home Loan Interest</label>
+                  <input type="number" min="0" [ngModel]="model().selfOccupiedHomeLoanInterest" (ngModelChange)="setNumericField('selfOccupiedHomeLoanInterest', $event)" />
+                </div>
+                <div class="field">
+                  <label>Capital Gains</label>
+                  <input type="number" min="0" [ngModel]="model().capitalGains" (ngModelChange)="setNumericField('capitalGains', $event)" />
+                </div>
+                <div class="field">
+                  <label>Interest Income (FD / Bonds)</label>
+                  <input type="number" min="0" [ngModel]="model().interestIncome" (ngModelChange)="setNumericField('interestIncome', $event)" />
+                </div>
+                <div class="field">
+                  <label>Savings Bank Interest</label>
+                  <input type="number" min="0" [ngModel]="model().savingsInterest" (ngModelChange)="setNumericField('savingsInterest', $event)" />
+                </div>
+                <div class="field">
+                  <label>Dividend Income</label>
+                  <input type="number" min="0" [ngModel]="model().dividendIncome" (ngModelChange)="setNumericField('dividendIncome', $event)" />
+                </div>
+                <div class="field">
+                  <label>Family Pension</label>
+                  <input type="number" min="0" [ngModel]="model().familyPension" (ngModelChange)="setNumericField('familyPension', $event)" />
+                </div>
+                <div class="field">
+                  <label>Other Income</label>
+                  <input type="number" min="0" [ngModel]="model().otherIncome" (ngModelChange)="setNumericField('otherIncome', $event)" />
+                </div>
+              </div>
+            </section>
+
+            <section class="tax-card">
+              <div class="card-sub-title">
+                <i class="pi pi-shield"></i>
+                <h3>Exemptions & Payroll Adjustments (Old Regime)</h3>
+              </div>
+              <div class="form-2col">
+                <div class="field">
+                  <label>HRA Exemption (Sec 10(13A))</label>
+                  <input type="number" min="0" [ngModel]="model().hraExemption" (ngModelChange)="setNumericField('hraExemption', $event)" />
+                </div>
+                <div class="field">
+                  <label>LTA Exemption (Sec 10(5))</label>
+                  <input type="number" min="0" [ngModel]="model().ltaExemption" (ngModelChange)="setNumericField('ltaExemption', $event)" />
+                </div>
+                <div class="field">
+                  <label>Other Sec 10 Exemptions</label>
+                  <input type="number" min="0" [ngModel]="model().otherExemptions" (ngModelChange)="setNumericField('otherExemptions', $event)" />
+                </div>
+                <div class="field">
+                  <label>Professional Tax (Max ₹2,500)</label>
+                  <input type="number" min="0" max="2500" [ngModel]="model().professionalTax" (ngModelChange)="setNumericField('professionalTax', $event)" />
+                </div>
+              </div>
+            </section>
+          }
+
+          <!-- STEP 3: INVESTMENTS UNDER SECTION 80C -->
+          @if (activeStep() === 3) {
+            <section class="tax-card">
+              <div class="card-step-header">
+                <span class="step-circle">3</span>
+                <h2>Investments under Section 80C</h2>
+              </div>
+
+              <div class="limit-progress-card">
+                <div class="lp-top">
+                  <span>Invested: <strong>{{ formatInr(result().eightyCInvested) }}</strong></span>
+                  <span>Eligible: <strong>{{ formatInr(result().eightyCEligible) }} / {{ formatInr(result().fyRules.section80CLimit) }}</strong></span>
+                </div>
+                <div class="lp-bar">
+                  <div class="lp-fill" [style.width.%]="eightyCProgressPercent()"></div>
+                </div>
+                <small>Remaining 80C limit: {{ formatInr(result().eightyCRemaining) }} (Old Regime only)</small>
+              </div>
+
+              <div class="form-2col">
+                @for (item of eightyCFields; track item.key) {
+                  <div class="field">
+                    <label>{{ item.label }}</label>
+                    <input
+                      type="number"
+                      min="0"
+                      [ngModel]="getNumericField(item.key)"
+                      (ngModelChange)="setNumericField(item.key, $event)"
+                    />
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          <!-- STEP 4: DEDUCTIONS & TAX CREDITS -->
+          @if (activeStep() === 4) {
+            <section class="tax-card">
+              <div class="card-step-header">
+                <span class="step-circle">4</span>
+                <h2>Deductions & Tax Credits</h2>
+              </div>
+              <div class="form-2col">
+                <div class="field">
+                  <label>Additional NPS 80CCD(1B) (Max ₹50K)</label>
+                  <input type="number" min="0" [ngModel]="model().npsAdditional" (ngModelChange)="setNumericField('npsAdditional', $event)" />
+                </div>
+                <div class="field">
+                  <label>Employer NPS 80CCD(2) (Both Regimes)</label>
+                  <input type="number" min="0" [ngModel]="model().employerNpsContribution" (ngModelChange)="setNumericField('employerNpsContribution', $event)" />
+                </div>
+                <div class="field">
+                  <label>Health Insurance – Self / Family (80D)</label>
+                  <input type="number" min="0" [ngModel]="model().healthInsuranceSelfFamily" (ngModelChange)="setNumericField('healthInsuranceSelfFamily', $event)" />
+                </div>
+                <div class="field">
+                  <label>Health Insurance – Parents (80D)</label>
+                  <input type="number" min="0" [ngModel]="model().healthInsuranceParents" (ngModelChange)="setNumericField('healthInsuranceParents', $event)" />
+                </div>
+                <div class="field">
+                  <label>Preventive Health Checkup (Max ₹5K)</label>
+                  <input type="number" min="0" max="5000" [ngModel]="model().preventiveHealthCheckup || 0" (ngModelChange)="setNumericField('preventiveHealthCheckup', $event)" />
+                </div>
+                <div class="field checkbox-field">
+                  <label>
+                    <input type="checkbox" [ngModel]="model().parentsAreSenior" (ngModelChange)="updateField('parentsAreSenior', $event)" />
+                    Parents are Senior Citizens (60+)
+                  </label>
+                </div>
+                <div class="field">
+                  <label>Education Loan Interest (80E)</label>
+                  <input type="number" min="0" [ngModel]="model().educationLoanInterest" (ngModelChange)="setNumericField('educationLoanInterest', $event)" />
+                </div>
+                <div class="field">
+                  <label>Rent Deduction u/s 80GG</label>
+                  <input type="number" min="0" [ngModel]="model().rent80GG" (ngModelChange)="setNumericField('rent80GG', $event)" />
+                </div>
+                <div class="field">
+                  <label>Donation Amount (80G)</label>
+                  <input type="number" min="0" [ngModel]="model().donationAmount" (ngModelChange)="setNumericField('donationAmount', $event)" />
+                </div>
+                <div class="field">
+                  <label>Donation Eligibility</label>
+                  <select [ngModel]="model().donationEligibility" (ngModelChange)="updateField('donationEligibility', $event)">
+                    <option value="50">50% Deduction</option>
+                    <option value="100">100% Deduction</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Disability Deduction (80U)</label>
+                  <select [ngModel]="model().disabilityType" (ngModelChange)="updateField('disabilityType', $event)">
+                    <option value="none">None</option>
+                    <option value="disability">Disability (₹75,000)</option>
+                    <option value="severe">Severe Disability (₹1,25,000)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Other Deductions</label>
+                  <input type="number" min="0" [ngModel]="model().additionalDeductions" (ngModelChange)="setNumericField('additionalDeductions', $event)" />
+                </div>
+                <div class="field">
+                  <label>TDS Already Deducted</label>
+                  <input type="number" min="0" [ngModel]="model().tdsDeducted" (ngModelChange)="setNumericField('tdsDeducted', $event)" />
+                </div>
+                <div class="field">
+                  <label>Advance Tax Paid</label>
+                  <input type="number" min="0" [ngModel]="model().advanceTaxPaid" (ngModelChange)="setNumericField('advanceTaxPaid', $event)" />
+                </div>
+                <div class="field full-span">
+                  <label>Self-Assessment Tax Paid</label>
+                  <input type="number" min="0" [ngModel]="model().selfAssessmentTaxPaid || 0" (ngModelChange)="setNumericField('selfAssessmentTaxPaid', $event)" />
+                </div>
+              </div>
+            </section>
+          }
+
+          <!-- STEP 5: HOUSING LOAN DETAILS -->
+          @if (activeStep() === 5) {
+            <section class="tax-card">
+              <div class="card-step-header">
+                <span class="step-circle">5</span>
+                <h2>Housing Loan Details</h2>
+              </div>
+              <div class="form-2col">
+                <div class="field">
+                  <label>Loan Amount (INR)</label>
+                  <input type="number" min="0" [ngModel]="housingLoan().loanAmount" (ngModelChange)="updateLoanField('loanAmount', +$event)" />
+                </div>
+                <div class="field">
+                  <label>Outstanding Loan Amount</label>
+                  <input type="number" min="0" [ngModel]="housingLoan().outstandingAmount" (ngModelChange)="updateLoanField('outstandingAmount', +$event)" />
+                </div>
+                <div class="field">
+                  <label>Annual Principal Repaid</label>
+                  <input type="number" min="0" [ngModel]="housingLoan().annualPrincipalRepaid" (ngModelChange)="updateLoanField('annualPrincipalRepaid', +$event)" />
+                </div>
+                <div class="field">
+                  <label>Annual Interest Paid</label>
+                  <input type="number" min="0" [ngModel]="housingLoan().annualInterestPaid" (ngModelChange)="updateLoanField('annualInterestPaid', +$event)" />
+                </div>
+                <div class="field">
+                  <label>Loan Start Date</label>
+                  <input type="date" [ngModel]="housingLoan().loanStartDate" (ngModelChange)="updateLoanField('loanStartDate', $event)" />
+                </div>
+                <div class="field">
+                  <label>Property Type</label>
+                  <select [ngModel]="housingLoan().propertyType" (ngModelChange)="updateLoanField('propertyType', $event)">
+                    <option value="residential">Completed Residential</option>
+                    <option value="affordable">Affordable Housing</option>
+                    <option value="underConstruction">Under Construction</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Occupancy Status</label>
+                  <select [ngModel]="housingLoan().occupancyType" (ngModelChange)="updateLoanField('occupancyType', $event)">
+                    <option value="selfOccupied">Self-Occupied</option>
+                    <option value="letOut">Let-Out Property</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label>Ownership Percentage (%)</label>
+                  <input type="number" min="1" max="100" [ngModel]="housingLoan().ownershipPercent" (ngModelChange)="updateLoanField('ownershipPercent', +$event)" />
+                </div>
+                <div class="field full-span">
+                  <label>Co-Applicant Name (optional)</label>
+                  <input type="text" placeholder="If joint loan..." [ngModel]="housingLoan().coApplicantName" (ngModelChange)="updateLoanField('coApplicantName', $event)" />
+                </div>
+              </div>
+
+              @if (housingLoanAnalysis().notes.length > 0) {
+                <div class="loan-analysis-box">
+                  <strong>Housing Loan Tax Eligibility:</strong>
+                  <ul>
+                    @for (n of housingLoanAnalysis().notes; track $index) {
+                      <li>{{ n }}</li>
+                    }
+                  </ul>
+                  <button type="button" class="sync-loan-btn" (click)="syncHousingLoanToDeductions()">
+                    Apply Eligible Loan Deductions to Tax Calculator
+                  </button>
+                </div>
+              }
+            </section>
+          }
+
+          <!-- STEP 6: REVIEW & MISSING INFO VALIDATION -->
+          @if (activeStep() === 6) {
+            <section class="tax-card">
+              <div class="card-step-header">
+                <span class="step-circle">6</span>
+                <h2>Review & Missing Info Check</h2>
+              </div>
+              <div class="field" style="margin-bottom: 10px;">
+                <label>Calculation Name</label>
+                <input type="text" [ngModel]="calculationName()" (ngModelChange)="calculationName.set($event)" />
+              </div>
+
+              @if (missingAlerts().length > 0) {
+                <div class="provisional-notice">
+                  <i class="pi pi-exclamation-triangle"></i>
+                  <span>Provisional Estimate: {{ missingAlerts().length }} item(s) need confirmation.</span>
+                </div>
+                <div class="alerts-list">
+                  @for (a of missingAlerts(); track a.id) {
+                    <div class="alert-row" [class]="a.severity">
+                      <div>
+                        <strong>{{ a.title }}</strong>
+                        <p>{{ a.message }}</p>
+                      </div>
+                      <button type="button" class="fix-step-btn" (click)="activeStep.set(a.targetStep)">
+                        Fix
+                      </button>
+                    </div>
+                  }
+                </div>
+              } @else {
+                <div class="f16-success-banner">
+                  <strong><i class="pi pi-check-circle"></i> All key tax details look complete!</strong>
+                </div>
+              }
+
+              <div class="review-actions">
+                <button type="button" class="hdr-btn outline" (click)="saveCalculation(true)">Save Draft</button>
+                <button type="button" class="hdr-btn primary" (click)="downloadPdf()">Download PDF Report</button>
+              </div>
+            </section>
+          }
         </div>
-      </section>
 
-      <section class="glass-card section-card">
-        <div class="section-head">
-          <div>
-            <h3>Form 16 import insights</h3>
-            <p>Upload an Excel version of Form 16 to auto-fill recognizable values.</p>
-          </div>
+        <!-- 3. Center Tax Summary & Breakdown Dashboard -->
+        <div class="summary-column">
+          <section class="tax-card summary-main-card">
+            <div class="summary-top-header">
+              <div class="sum-title-wrap">
+                <i class="pi pi-chart-bar"></i>
+                <h2>Tax Summary (AY {{ result().fyRules.ay }})</h2>
+                @if (missingAlerts().length > 0) {
+                  <span class="provisional-pill">Provisional</span>
+                }
+              </div>
+
+              <span
+                class="recommended-pill"
+                [class.old]="result().recommendedRegime === 'old'"
+              >
+                {{ result().recommendedRegime === 'new' ? 'New Regime (Recommended)' : 'Old Regime (Recommended)' }}
+              </span>
+            </div>
+
+            <!-- 5 KPI Summary Cards -->
+            <div class="kpi-5-grid">
+              <div class="kpi-card purple">
+                <span class="kpi-icon"><i class="pi pi-wallet"></i></span>
+                <span class="kpi-label">Total Income</span>
+                <strong>{{ formatInr(activeRegimeBreakdown().grossTotalIncome) }}</strong>
+              </div>
+              <div class="kpi-card green">
+                <span class="kpi-icon"><i class="pi pi-percentage"></i></span>
+                <span class="kpi-label">Taxable Income</span>
+                <strong>{{ formatInr(activeRegimeBreakdown().taxableIncome) }}</strong>
+              </div>
+              <div class="kpi-card blue">
+                <span class="kpi-icon"><i class="pi pi-receipt"></i></span>
+                <span class="kpi-label">Total Tax Liability</span>
+                <strong>{{ formatInr(activeRegimeBreakdown().totalTax) }}</strong>
+              </div>
+              <div class="kpi-card indigo">
+                <span class="kpi-icon"><i class="pi pi-credit-card"></i></span>
+                <span class="kpi-label">Tax Already Paid</span>
+                <strong>{{ formatInr(activeRegimeBreakdown().taxesAlreadyPaid) }}</strong>
+              </div>
+              <div
+                class="kpi-card"
+                [class.refund]="activeRegimeBreakdown().refundDue > 0"
+                [class.payable]="activeRegimeBreakdown().netPayable > 0"
+                [class.green]="activeRegimeBreakdown().netPayable === 0 && activeRegimeBreakdown().refundDue === 0"
+              >
+                <span class="kpi-icon"><i class="pi pi-check-circle"></i></span>
+                <span class="kpi-label">
+                  {{
+                    activeRegimeBreakdown().refundDue > 0
+                      ? 'Expected Refund'
+                      : activeRegimeBreakdown().netPayable > 0
+                        ? 'Tax Balance to Pay'
+                        : 'No Tax Payable'
+                  }}
+                </span>
+                <strong>
+                  {{
+                    activeRegimeBreakdown().refundDue > 0
+                      ? formatInr(activeRegimeBreakdown().refundDue)
+                      : formatInr(activeRegimeBreakdown().netPayable)
+                  }}
+                </strong>
+              </div>
+            </div>
+
+            <!-- 2 Highlight Banner Cards (Refund/Balance + Potential Savings) -->
+            <div class="highlight-2-grid">
+              <div class="hl-card refund-hl">
+                <div class="hl-icon"><i class="pi pi-refresh"></i></div>
+                <div>
+                  <span class="hl-label">
+                    {{
+                      otherRegimeBreakdown().refundDue > 0
+                        ? 'Expected Tax Refund (if ' + otherRegimeBreakdown().label + ')'
+                        : 'Estimated Balance (' + otherRegimeBreakdown().label + ')'
+                    }}
+                  </span>
+                  <strong class="hl-val">
+                    {{
+                      otherRegimeBreakdown().refundDue > 0
+                        ? formatInr(otherRegimeBreakdown().refundDue)
+                        : formatInr(otherRegimeBreakdown().netPayable)
+                    }}
+                  </strong>
+                </div>
+              </div>
+
+              <div class="hl-card savings-hl">
+                <div>
+                  <span class="hl-label"><i class="pi pi-sparkles"></i> Potential Savings</span>
+                  <p>
+                    You can save <strong>{{ formatInr(result().taxSaving) }}</strong> by choosing the
+                    {{ result().recommendedRegime === 'old' ? 'Old Regime' : 'New Regime' }}.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="compare-regimes-btn"
+                  (click)="activeSummaryTab.set('comparison')"
+                >
+                  Compare Regimes
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 Summary Sub-Tabs -->
+            <div class="summary-tabs">
+              <button
+                type="button"
+                class="sum-tab"
+                [class.active]="activeSummaryTab() === 'breakdown'"
+                (click)="activeSummaryTab.set('breakdown')"
+              >
+                <i class="pi pi-list"></i> Detailed Breakdown
+              </button>
+              <button
+                type="button"
+                class="sum-tab"
+                [class.active]="activeSummaryTab() === 'comparison'"
+                (click)="activeSummaryTab.set('comparison')"
+              >
+                <i class="pi pi-arrows-h"></i> Regime Comparison
+              </button>
+              <button
+                type="button"
+                class="sum-tab"
+                [class.active]="activeSummaryTab() === 'optimization'"
+                (click)="activeSummaryTab.set('optimization')"
+              >
+                <i class="pi pi-lightbulb"></i> Optimization Suggestions
+              </button>
+              <button
+                type="button"
+                class="sum-tab"
+                [class.active]="activeSummaryTab() === 'summary'"
+                (click)="activeSummaryTab.set('summary')"
+              >
+                <i class="pi pi-file"></i> Tax Return Summary
+              </button>
+            </div>
+
+            <!-- SUB-TAB 1: DETAILED BREAKDOWN + DONUT CHART + KEY HIGHLIGHTS -->
+            @if (activeSummaryTab() === 'breakdown') {
+              <div class="breakdown-split">
+                <div class="particulars-table-wrap">
+                  <table class="particulars-table">
+                    <thead>
+                      <tr>
+                        <th>Particulars ({{ activeRegimeBreakdown().label }})</th>
+                        <th class="amt-col">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr class="clickable-row" (click)="toggleBreakdownRow('income')">
+                        <td><i class="pi pi-chevron-right"></i> Gross Total Income</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().grossTotalIncome) }}</td>
+                      </tr>
+                      @if (expandedBreakdownRows().has('income')) {
+                        <tr class="sub-row">
+                          <td>Net Salary (after Std Deduction {{ formatInr(activeRegimeBreakdown().standardDeduction) }})</td>
+                          <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().salaryIncome) }}</td>
+                        </tr>
+                        <tr class="sub-row">
+                          <td>House Property & Business / Other Income</td>
+                          <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().housePropertyIncome + activeRegimeBreakdown().businessAndOtherIncome) }}</td>
+                        </tr>
+                      }
+
+                      <tr>
+                        <td>Exemptions (HRA, LTA, Sec 10)</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().exemptionTotal) }}</td>
+                      </tr>
+                      <tr>
+                        <td>Deductions (Sec 80C, 80D, NPS)</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().chapterViaDeductions + activeRegimeBreakdown().employerNpsDeduction) }}</td>
+                      </tr>
+
+                      <tr class="bold-row">
+                        <td>Taxable Income</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().taxableIncome) }}</td>
+                      </tr>
+
+                      <tr class="clickable-row" (click)="toggleBreakdownRow('slab')">
+                        <td><i class="pi pi-chevron-down"></i> Tax on Taxable Income (Slabs)</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().taxBeforeRebate) }}</td>
+                      </tr>
+                      @if (expandedBreakdownRows().has('slab')) {
+                        @for (sl of activeRegimeBreakdown().slabDetails; track sl.rangeLabel) {
+                          <tr class="sub-row">
+                            <td>{{ sl.rangeLabel }} &#64; {{ sl.ratePercent }}%</td>
+                            <td class="amt-col">{{ taxService.formatCurrency(sl.taxAmount) }}</td>
+                          </tr>
+                        }
+                      }
+
+                      <tr>
+                        <td>Rebate (Section 87A) + Marginal Relief</td>
+                        <td class="amt-col">-{{ taxService.formatCurrency(activeRegimeBreakdown().rebate + activeRegimeBreakdown().marginalRelief) }}</td>
+                      </tr>
+                      @if (activeRegimeBreakdown().surcharge > 0) {
+                        <tr>
+                          <td>Surcharge</td>
+                          <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().surcharge) }}</td>
+                        </tr>
+                      }
+                      <tr>
+                        <td>Health & Education Cess (4%)</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().cess) }}</td>
+                      </tr>
+
+                      <tr class="liability-row">
+                        <td>Total Tax Liability</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().totalTax) }}</td>
+                      </tr>
+                      <tr>
+                        <td>Tax Already Paid (TDS + Advance + SA)</td>
+                        <td class="amt-col">{{ taxService.formatCurrency(activeRegimeBreakdown().taxesAlreadyPaid) }}</td>
+                      </tr>
+                      <tr class="balance-row" [class.refund]="activeRegimeBreakdown().refundDue > 0">
+                        <td>
+                          {{
+                            activeRegimeBreakdown().refundDue > 0
+                              ? 'Expected Tax Refund'
+                              : 'Tax Balance to Pay'
+                          }}
+                        </td>
+                        <td class="amt-col">
+                          {{
+                            activeRegimeBreakdown().refundDue > 0
+                              ? taxService.formatCurrency(activeRegimeBreakdown().refundDue)
+                              : taxService.formatCurrency(activeRegimeBreakdown().netPayable)
+                          }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <!-- Right Side: Tax Distribution Donut + Key Highlights -->
+                <div class="visuals-side">
+                  <div class="donut-card">
+                    <h4>Tax Distribution ({{ formatInr(activeRegimeBreakdown().totalTax) }})</h4>
+                    <div class="donut-row">
+                      <svg viewBox="0 0 100 100" class="donut-svg">
+                        <circle cx="50" cy="50" r="40" fill="none" stroke="#ede9fe" stroke-width="12" />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#6d28d9"
+                          stroke-width="12"
+                          [attr.stroke-dasharray]="donutSegments().taxDash + ' ' + donutSegments().circumference"
+                          transform="rotate(-90 50 50)"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="40"
+                          fill="none"
+                          stroke="#a78bfa"
+                          stroke-width="12"
+                          [attr.stroke-dasharray]="donutSegments().cessDash + ' ' + donutSegments().circumference"
+                          [attr.stroke-dashoffset]="-donutSegments().taxDash"
+                          transform="rotate(-90 50 50)"
+                        />
+                        <text x="50" y="48" text-anchor="middle" class="donut-val">
+                          {{ formatInr(activeRegimeBreakdown().totalTax) }}
+                        </text>
+                        <text x="50" y="61" text-anchor="middle" class="donut-sub">Total Tax</text>
+                      </svg>
+                      <div class="donut-legend">
+                        <div><span class="dot d-tax"></span> Income Tax: {{ donutSegments().taxPct }}%</div>
+                        <div><span class="dot d-cess"></span> Cess (4%): {{ donutSegments().cessPct }}%</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="highlights-card">
+                    <h4><i class="pi pi-check-square"></i> Key Highlights</h4>
+                    <ul>
+                      <li><i class="pi pi-check-circle"></i> Total Income: {{ formatInr(activeRegimeBreakdown().grossTotalIncome) }}</li>
+                      <li><i class="pi pi-check-circle"></i> Taxable Income: {{ formatInr(activeRegimeBreakdown().taxableIncome) }}</li>
+                      <li><i class="pi pi-check-circle"></i> Total Tax Liability: {{ formatInr(activeRegimeBreakdown().totalTax) }}</li>
+                      <li><i class="pi pi-check-circle"></i> TDS & Paid: {{ formatInr(activeRegimeBreakdown().taxesAlreadyPaid) }}</li>
+                      <li class="strong-hl">
+                        <i class="pi pi-check-circle"></i>
+                        {{
+                          activeRegimeBreakdown().refundDue > 0
+                            ? 'Expected Refund: ' + formatInr(activeRegimeBreakdown().refundDue)
+                            : 'Tax Balance to Pay: ' + formatInr(activeRegimeBreakdown().netPayable)
+                        }}
+                      </li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- SUB-TAB 2: OLD VS NEW REGIME COMPARISON -->
+            @if (activeSummaryTab() === 'comparison') {
+              <div class="comparison-2-grid">
+                @for (reg of [result().oldRegime, result().newRegime]; track reg.regime) {
+                  <div
+                    class="regime-compare-card"
+                    [class.recommended]="result().recommendedRegime === reg.regime"
+                  >
+                    <div class="rc-header">
+                      <h3>{{ reg.label }}</h3>
+                      @if (result().recommendedRegime === reg.regime) {
+                        <span class="rec-tag">Recommended</span>
+                      }
+                    </div>
+                    <div class="rc-rows">
+                      <div><span>Gross Total Income</span><strong>{{ formatInr(reg.grossTotalIncome) }}</strong></div>
+                      <div><span>Standard Deduction</span><strong>{{ formatInr(reg.standardDeduction) }}</strong></div>
+                      <div><span>Exemptions</span><strong>{{ formatInr(reg.exemptionTotal) }}</strong></div>
+                      <div><span>Deductions (VI-A + NPS)</span><strong>{{ formatInr(reg.chapterViaDeductions + reg.employerNpsDeduction) }}</strong></div>
+                      <div><span>Taxable Income</span><strong>{{ formatInr(reg.taxableIncome) }}</strong></div>
+                      <div><span>Tax Before Rebate</span><strong>{{ formatInr(reg.taxBeforeRebate) }}</strong></div>
+                      <div><span>Rebate + Marginal Relief</span><strong>-{{ formatInr(reg.rebate + reg.marginalRelief) }}</strong></div>
+                      <div><span>Surcharge + Cess</span><strong>{{ formatInr(reg.surcharge + reg.cess) }}</strong></div>
+                      <div class="rc-total"><span>Total Tax Liability</span><strong>{{ formatInr(reg.totalTax) }}</strong></div>
+                      <div><span>Taxes Paid</span><strong>{{ formatInr(reg.taxesAlreadyPaid) }}</strong></div>
+                      <div class="rc-balance">
+                        <span>{{ reg.refundDue > 0 ? 'Expected Refund' : 'Tax Payable' }}</span>
+                        <strong>{{ reg.refundDue > 0 ? formatInr(reg.refundDue) : formatInr(reg.netPayable) }}</strong>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- SUB-TAB 3: OPTIMIZATION SUGGESTIONS & MISSING ALERTS -->
+            @if (activeSummaryTab() === 'optimization') {
+              <div class="opt-stack">
+                <h4>Personalized Tax-Saving Opportunities</h4>
+                <ul class="opt-list">
+                  @for (s of result().suggestions; track $index) {
+                    <li><i class="pi pi-sparkles"></i> {{ s }}</li>
+                  }
+                </ul>
+
+                @if (missingAlerts().length > 0) {
+                  <h4>Missing Information & Validation</h4>
+                  <div class="alerts-list">
+                    @for (a of missingAlerts(); track a.id) {
+                      <div class="alert-row" [class]="a.severity">
+                        <div>
+                          <strong>{{ a.title }}</strong>
+                          <p>{{ a.message }}</p>
+                        </div>
+                        <button type="button" class="fix-step-btn" (click)="activeStep.set(a.targetStep)">
+                          Complete
+                        </button>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- SUB-TAB 4: TAX RETURN SUMMARY -->
+            @if (activeSummaryTab() === 'summary') {
+              <div class="return-summary-box">
+                <div class="disclaimer-box">
+                  <i class="pi pi-info-circle"></i>
+                  <span>
+                    <strong>Estimate Notice:</strong> This summary is an independent planning estimate for
+                    {{ result().fyRules.label }} and is not an official Income Tax Return (ITR) or assessment order.
+                  </span>
+                </div>
+                <ul class="notes-list">
+                  @for (n of activeRegimeBreakdown().notes; track $index) {
+                    <li>{{ n }}</li>
+                  }
+                </ul>
+                <div class="review-actions">
+                  <button type="button" class="hdr-btn primary" (click)="downloadPdf()">
+                    <i class="pi pi-file-pdf"></i> Download PDF Report
+                  </button>
+                  <button type="button" class="hdr-btn outline" (click)="downloadExcel()">
+                    <i class="pi pi-file-excel"></i> Download Excel Report
+                  </button>
+                </div>
+              </div>
+            }
+          </section>
         </div>
-        @if (uploadError) {
-          <div class="message error">{{ uploadError }}</div>
-        } @else if (uploadSummary.length) {
-          <div class="message success">
-            @for (line of uploadSummary; track line) {
-              <div>{{ line }}</div>
-            }
+
+        <!-- 4. Right Column: Integrated AI Assistant (Reusing Work Tracker AI) -->
+        <aside class="tax-ai-sidebar">
+          <div class="ai-side-header">
+            <div class="ai-title-wrap">
+              <span class="ai-icon-badge"><i class="pi pi-microchip-ai"></i></span>
+              <h3>AI Assistant</h3>
+            </div>
+            <button
+              type="button"
+              class="icon-btn"
+              (click)="aiSvc.clearMessages()"
+              title="Clear conversation"
+            >
+              <i class="pi pi-refresh"></i>
+            </button>
           </div>
-        } @else {
-          <div class="message neutral">
-            Upload support reads common Form 16 labels such as gross salary, exemptions, deductions, and TDS. Review imported values before relying on the result.
+
+          <div class="ai-intro-bubble">
+            I can help you with your tax calculation, explain results, suggest tax savings, and answer tax-related queries.
           </div>
-        }
 
-        @if (uploadMatches.length) {
-          <div class="match-grid">
-            @for (item of uploadMatches; track item.label + item.value) {
-              <div class="match-chip">
-                <span>{{ item.label }}</span>
-                <strong>{{ getCurrency(item.value) }}</strong>
-              </div>
-            }
-          </div>
-        }
-      </section>
-    </div>
-
-    <aside class="summary-column">
-      <section class="glass-card summary-card">
-        <h3>Tax comparison</h3>
-        <p class="summary-copy">Review detailed tax computation under each regime with payable or refund position.</p>
-
-        <div class="regime-list">
-          @for (breakdown of getVisibleBreakdowns(); track breakdown.regime) {
-            <article class="regime-card" [class.highlight]="breakdown.regime === result.recommendedRegime">
-              <div class="regime-head">
-                <div>
-                  <h4>{{ breakdown.label }}</h4>
-                  <span class="mini-tag" *ngIf="breakdown.regime === result.recommendedRegime">Recommended</span>
-                </div>
-                <strong>{{ getCurrency(breakdown.totalTax) }}</strong>
-              </div>
-
-              <div class="stat-grid">
-                <div>
-                  <span>Gross total income</span>
-                  <strong>{{ getCurrency(breakdown.grossTotalIncome) }}</strong>
-                </div>
-                <div>
-                  <span>Taxable income</span>
-                  <strong>{{ getCurrency(breakdown.taxableIncome) }}</strong>
-                </div>
-                <div>
-                  <span>Deductions</span>
-                  <strong>{{ getCurrency(breakdown.chapterViaDeductions + breakdown.employerNpsDeduction) }}</strong>
-                </div>
-                <div>
-                  <span>Rebate</span>
-                  <strong>{{ getCurrency(breakdown.rebate) }}</strong>
-                </div>
-                <div>
-                  <span>Cess + surcharge</span>
-                  <strong>{{ getCurrency(breakdown.cess + breakdown.surcharge) }}</strong>
-                </div>
-                <div>
-                  <span>Taxes paid</span>
-                  <strong>{{ getCurrency(breakdown.taxesAlreadyPaid) }}</strong>
-                </div>
-              </div>
-
-              <div class="payable-row" [class.refund]="breakdown.refundDue > 0">
-                <span>{{ breakdown.refundDue > 0 ? 'Estimated refund' : 'Estimated payable' }}</span>
-                <strong>{{ getCurrency(breakdown.refundDue > 0 ? breakdown.refundDue : breakdown.netPayable) }}</strong>
-              </div>
-
-              @if (breakdown.deductionBreakdown.length) {
-                <div class="detail-list">
-                  <h5>Deduction breakdown</h5>
-                  @for (item of breakdown.deductionBreakdown; track item.label) {
-                    <div class="detail-row">
-                      <span>{{ item.label }}</span>
-                      <strong>{{ getCurrency(item.amount) }}</strong>
+          <!-- Quick Prompt Cards (when no messages yet) -->
+          @if (aiSvc.messages().length === 0) {
+            <div class="ai-quick-list">
+              @for (qp of quickAiPrompts; track qp) {
+                <button
+                  type="button"
+                  class="ai-quick-card"
+                  [disabled]="aiSvc.isProcessing()"
+                  (click)="askTaxAi(qp)"
+                >
+                  <i class="pi pi-sparkles"></i>
+                  <span>{{ qp }}</span>
+                </button>
+              }
+            </div>
+          } @else {
+            <div class="ai-chat-feed">
+              @for (m of aiSvc.messages(); track m.id) {
+                <div class="ai-bubble" [class.user]="m.role === 'user'">
+                  <div class="ai-bubble-text">{{ m.content }}</div>
+                  @if (m.proposal; as prop) {
+                    <div class="tax-proposal-card">
+                      <strong>Proposed Field Updates:</strong>
+                      @for (u of prop.updates; track u.field) {
+                        <div class="upd-row">
+                          {{ u.label }}: {{ u.oldValue }} → <b>{{ u.newValue }}</b>
+                        </div>
+                      }
+                      @if (prop.status === 'pending') {
+                        <div class="prop-btns">
+                          <button type="button" class="p-accept" (click)="acceptAiProposal(prop)">Apply</button>
+                          <button type="button" class="p-reject" (click)="rejectAiProposal(prop)">Reject</button>
+                        </div>
+                      } @else {
+                        <span class="prop-status">{{ prop.status }}</span>
+                      }
                     </div>
                   }
                 </div>
               }
+            </div>
+          }
 
-              <div class="detail-list">
-                <h5>Calculation notes</h5>
-                @for (note of breakdown.notes; track note) {
-                  <div class="note-row">{{ note }}</div>
-                }
+          @if (aiSvc.isProcessing()) {
+            <div class="ai-busy"><i class="pi pi-spin pi-spinner"></i> Analyzing your tax profile...</div>
+          }
+
+          <form class="ai-composer" (ngSubmit)="askTaxAi()">
+            <input
+              type="text"
+              name="taxAiInput"
+              placeholder="Ask anything about your taxes..."
+              [ngModel]="aiPromptDraft()"
+              (ngModelChange)="aiPromptDraft.set($event)"
+              [disabled]="aiSvc.isProcessing()"
+            />
+            <button
+              type="submit"
+              class="ai-send-btn"
+              [disabled]="aiSvc.isProcessing() || !aiPromptDraft().trim()"
+            >
+              <i class="pi pi-send"></i>
+            </button>
+          </form>
+        </aside>
+      </div>
+    }
+
+    <!-- VIEW 2: TAX HISTORY & SAVED RETURNS -->
+    @if (activeNav() === 'history') {
+      <section class="tax-card">
+        <div class="summary-top-header">
+          <h2>Saved Tax Calculations & Drafts ({{ savedCalculations().length }})</h2>
+          <button type="button" class="hdr-btn primary" (click)="startNewCalculation()">
+            <i class="pi pi-plus"></i> New Calculation
+          </button>
+        </div>
+
+        <div class="saved-grid">
+          @for (item of savedCalculations(); track item.id) {
+            <div class="saved-card-item">
+              <div class="sc-top">
+                <strong>{{ item.name }}</strong>
+                <span class="rec-tag">FY {{ item.fy }}</span>
               </div>
-            </article>
+              <div class="sc-meta">
+                Old: {{ formatInr(item.oldTax) }} · New: {{ formatInr(item.newTax) }} · Saves {{ formatInr(item.taxSaving) }}
+              </div>
+              <div class="sc-actions">
+                <button type="button" class="hdr-btn primary" (click)="reopenSaved(item)">Open</button>
+                <button type="button" class="hdr-btn outline" (click)="duplicateSaved(item)">Duplicate</button>
+                <button type="button" class="hdr-btn outline" (click)="deleteSaved(item.id)">Delete</button>
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-msg">No saved tax calculations yet. Click "Save" in the header to store your calculation.</p>
           }
         </div>
       </section>
+    }
 
-      <section class="glass-card summary-card">
-        <h3>Optimization suggestions</h3>
-        <div class="suggestion-list">
-          @for (item of result.suggestions; track item) {
-            <div class="suggestion-item">{{ item }}</div>
+    <!-- VIEW 3: SAMPLE PROFILES / TEMPLATES -->
+    @if (activeNav() === 'templates') {
+      <section class="tax-card">
+        <h2>Sample Indian Taxpayer Profiles</h2>
+        <div class="saved-grid">
+          @for (sp of sampleProfiles; track sp.id) {
+            <div class="saved-card-item">
+              <strong>{{ sp.name }}</strong>
+              <p class="sc-meta">{{ sp.description }}</p>
+              <button type="button" class="hdr-btn primary" (click)="applySampleProfile(sp)">
+                Use Profile
+              </button>
+            </div>
           }
         </div>
       </section>
-    </aside>
+    }
   </div>
+
+  <!-- FORM 16 EXTRACTED DATA CONFIRMATION MODAL -->
+  @if (pendingForm16Review(); as rev) {
+    <div class="modal-backdrop" (click)="pendingForm16Review.set(null)">
+      <div class="tax-modal" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <div>
+            <h3>Confirm Extracted Form 16 Details</h3>
+            <span>{{ rev.fileName }} @if (rev.detectedFy) { · Detected FY {{ rev.detectedFy }} }</span>
+          </div>
+          <button type="button" class="icon-btn" (click)="pendingForm16Review.set(null)">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+
+        @if (rev.fields.length > 0) {
+          <div class="extracted-fields-list">
+            @for (f of rev.fields; track f.key) {
+              <div class="ext-field-row">
+                <input type="checkbox" [(ngModel)]="f.selected" />
+                <span class="ext-label">{{ f.label }}</span>
+                <span class="conf-tag" [class]="f.confidence">{{ f.confidence }}</span>
+                <input type="number" class="ext-val-input" [(ngModel)]="f.value" />
+              </div>
+            }
+          </div>
+        } @else {
+          <p class="empty-msg">No selectable numeric Form 16 fields were auto-extracted. You can enter values manually or ask the AI Assistant.</p>
+        }
+
+        @if (rev.missingFields.length > 0) {
+          <div class="missing-f16-note">
+            <strong>Not detected (will NOT overwrite with zero):</strong>
+            {{ rev.missingFields.join(', ') }}
+          </div>
+        }
+
+        <div class="modal-foot">
+          <button type="button" class="hdr-btn outline" (click)="pendingForm16Review.set(null)">
+            Cancel
+          </button>
+          <button type="button" class="hdr-btn primary" (click)="confirmApplyForm16Review()">
+            Confirm & Apply Selected Fields
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- FORM 16 TEXT PREVIEW MODAL -->
+  @if (previewDoc(); as doc) {
+    <div class="modal-backdrop" (click)="previewDoc.set(null)">
+      <div class="tax-modal" (click)="$event.stopPropagation()">
+        <div class="modal-head">
+          <h3>{{ doc.name }}</h3>
+          <button type="button" class="icon-btn" (click)="previewDoc.set(null)">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+        <pre class="preview-pre">{{ doc.extractedText }}</pre>
+      </div>
+    </div>
+  }
 </div>
