@@ -1,0 +1,214 @@
+<div class="est-ai-shell">
+  <!-- Left Conversation History Rail -->
+  <aside class="ai-history-rail">
+    <button type="button" class="new-chat-btn" (click)="startNewChat()">
+      <i class="pi pi-plus"></i>
+      <span>New Conversation</span>
+    </button>
+
+    <div class="session-list">
+      @for (s of aiSvc.sessions(); track s.id) {
+        <div
+          class="session-item"
+          [class.active]="s.id === aiSvc.activeSession()?.id"
+          (click)="aiSvc.selectSession(s.id)"
+        >
+          <div class="session-meta">
+            <span class="session-title">{{ s.title }}</span>
+            @if (s.totalTokens > 0) {
+              <span class="session-tokens">{{ s.totalTokens }} tokens</span>
+            }
+          </div>
+          <button
+            type="button"
+            class="del-session-btn"
+            (click)="aiSvc.deleteSession(s.id); $event.stopPropagation()"
+            title="Delete conversation"
+          >
+            <i class="pi pi-trash"></i>
+          </button>
+        </div>
+      } @empty {
+        <div class="empty-sessions">No conversations yet. Ask anything about this project!</div>
+      }
+    </div>
+  </aside>
+
+  <!-- Right Main Chat Workspace -->
+  <div class="ai-chat-main">
+    <div class="ai-chat-topbar">
+      <div class="chat-title-block">
+        <i class="pi pi-sparkles"></i>
+        <div>
+          <h3>Estimator AI Assistant</h3>
+          <span>Reuses U2Tools Work Tracker AI · Context: {{ project().projectName }}</span>
+        </div>
+      </div>
+
+      <div class="model-picker-wrap">
+        <label for="est-ai-model">Model:</label>
+        <select
+          id="est-ai-model"
+          class="model-select"
+          [ngModel]="aiSvc.currentModel()"
+          (ngModelChange)="onModelChange($event)"
+        >
+          <optgroup label="Azure AI Foundry (Backend)">
+            <option value="gpt-5.6-luna">gpt-5.6-luna (Foundry)</option>
+          </optgroup>
+          <optgroup label="OpenAI">
+            <option value="gpt-4o">GPT-4o</option>
+            <option value="gpt-4o-mini">GPT-4o mini</option>
+            <option value="gpt-4-turbo">GPT-4 Turbo</option>
+          </optgroup>
+          <optgroup label="Google">
+            <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+            <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+          </optgroup>
+          <optgroup label="Anthropic">
+            <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+          </optgroup>
+        </select>
+      </div>
+    </div>
+
+    <!-- Quick Prompt Chips -->
+    <div class="quick-prompts-bar">
+      @for (qp of quickPrompts; track qp) {
+        <button
+          type="button"
+          class="prompt-chip"
+          [disabled]="aiSvc.isProcessing()"
+          (click)="sendPrompt(qp)"
+        >
+          {{ qp }}
+        </button>
+      }
+    </div>
+
+    <!-- Messages Feed -->
+    <div class="messages-viewport">
+      @if (aiSvc.activeSession()?.messages?.length) {
+        @for (msg of aiSvc.activeSession()!.messages; track msg.id) {
+          <div
+            class="chat-msg-row"
+            [class.user]="msg.role === 'user'"
+            [class.assistant]="msg.role === 'assistant'"
+          >
+            <div class="msg-card" [class.error-card]="msg.isError">
+              <div class="msg-header">
+                <strong>{{ msg.role === 'user' ? 'You' : 'Estimator AI' }}</strong>
+                <div class="msg-actions">
+                  @if (msg.tokens) {
+                    <span class="token-pill">{{ msg.tokens }} tok</span>
+                  }
+                  @if (msg.role === 'assistant') {
+                    <button
+                      type="button"
+                      class="copy-msg-btn"
+                      (click)="copyMessage(msg.id, msg.content)"
+                      title="Copy response"
+                    >
+                      <i
+                        class="pi"
+                        [class.pi-check]="copiedMessageId() === msg.id"
+                        [class.pi-copy]="copiedMessageId() !== msg.id"
+                      ></i>
+                    </button>
+                  }
+                </div>
+              </div>
+              <div class="msg-body">{{ msg.content }}</div>
+
+              <!-- Proposed Estimation Changes (User Approval Required) -->
+              @if (msg.proposal; as proposal) {
+                <div class="proposal-box">
+                  <div class="proposal-title">
+                    <i class="pi pi-sliders-h"></i>
+                    <span>Proposed Estimation Changes</span>
+                    @if (proposal.status === 'accepted') {
+                      <span class="status-tag accepted">Applied</span>
+                    } @else if (proposal.status === 'rejected') {
+                      <span class="status-tag rejected">Rejected</span>
+                    }
+                  </div>
+
+                  @if (proposal.suggestedMode) {
+                    <div class="proposal-change-row">
+                      Switch mode to: <strong>{{ proposal.suggestedMode === 'ai-agent' ? 'AI Agent Developer' : 'Manual Developer' }}</strong>
+                    </div>
+                  }
+
+                  @for (ch of proposal.changes; track $index) {
+                    <div class="proposal-change-row">
+                      <span class="change-badge" [class]="ch.action">{{ ch.action }}</span>
+                      <strong>{{ ch.featureName }}</strong>
+                      @if (ch.newManualHours !== undefined) {
+                        <span class="hours-diff">
+                          Manual: {{ ch.oldManualHours ?? '—' }}h → <b>{{ ch.newManualHours }}h</b>
+                        </span>
+                      }
+                      @if (ch.newAiHours !== undefined) {
+                        <span class="hours-diff ai">
+                          AI: {{ ch.oldAiHours ?? '—' }}h → <b>{{ ch.newAiHours }}h</b>
+                        </span>
+                      }
+                    </div>
+                  }
+
+                  @if (proposal.status === 'pending') {
+                    <div class="proposal-actions">
+                      <button type="button" class="btn-accept" (click)="acceptProposal(proposal)">
+                        <i class="pi pi-check"></i> Accept & Apply Changes
+                      </button>
+                      <button type="button" class="btn-reject" (click)="rejectProposal(proposal)">
+                        Reject
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      } @else {
+        <div class="empty-chat-hero">
+          <div class="hero-icon"><i class="pi pi-sparkles"></i></div>
+          <h4>Ask AI about "{{ project().projectName }}"</h4>
+          <p>
+            Analyze uploaded PRDs, question any feature's hours, compare Manual vs AI Agent effort,
+            or request estimation adjustments with full approval control.
+          </p>
+        </div>
+      }
+
+      @if (aiSvc.isProcessing()) {
+        <div class="loading-indicator">
+          <i class="pi pi-spin pi-spinner"></i>
+          <span>Analyzing project context with {{ aiSvc.currentModel() }}...</span>
+        </div>
+      }
+    </div>
+
+    <!-- Chat Input -->
+    <form class="chat-composer" (ngSubmit)="sendPrompt()">
+      <input
+        type="text"
+        name="estPrompt"
+        class="composer-input"
+        placeholder="Ask about effort, add features, reduce testing by 10%, or find missing requirements..."
+        [ngModel]="promptDraft()"
+        (ngModelChange)="promptDraft.set($event)"
+        [disabled]="aiSvc.isProcessing()"
+      />
+      <button
+        type="submit"
+        class="composer-send-btn"
+        [disabled]="aiSvc.isProcessing() || !promptDraft().trim()"
+      >
+        <i class="pi pi-send"></i>
+        <span>Send</span>
+      </button>
+    </form>
+  </div>
+</div>

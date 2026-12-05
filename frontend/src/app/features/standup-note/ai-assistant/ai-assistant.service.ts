@@ -452,6 +452,25 @@ export class AiAssistantService {
     }
   }
 
+  /**
+   * Reusable entry point for other U2Tools modules (e.g. Project Estimator)
+   * that share the Work Tracker AI Assistant provider, model, and API configuration.
+   */
+  async sendPromptWithSystemInstructions(
+    userMessage: string,
+    history: ChatMessage[],
+    systemInstructions: string,
+    overrideModel?: AiModel,
+  ): Promise<AiCallResult> {
+    const baseCfg = this._config();
+    const effectiveCfg: AiConfig = {
+      ...baseCfg,
+      model: overrideModel ?? baseCfg.model,
+      systemInstructions,
+    };
+    return this.callAI(userMessage, history, effectiveCfg);
+  }
+
   private async callFoundryBackend(
     userMessage: string,
     history: ChatMessage[],

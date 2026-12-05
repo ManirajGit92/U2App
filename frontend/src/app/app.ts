@@ -59,7 +59,8 @@ export class App {
     this.hideFloatingAssistant =
       url.includes('/ai-girl-chat') ||
       url.includes('/html-viewer') ||
-      url.includes('/compare');
+      url.includes('/compare') ||
+      url.includes('/estimator');
     this.routeFullScreen.set(
       url.includes('/ai-girl-chat') ||
       url.includes('/free-billing') ||

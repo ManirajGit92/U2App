@@ -1,0 +1,1112 @@
+<div class="estimator-shell" [class.nav-collapsed]="navCollapsed()">
+  <!-- Hidden File Input -->
+  <input
+    #prdFileInput
+    type="file"
+    multiple
+    accept=".pdf,.docx,.xlsx,.xls,.txt,.md,.csv"
+    class="visually-hidden"
+    (change)="onFileInputChange($event)"
+  />
+
+  <!-- LEFT PURPLE NAVIGATION RAIL (matching screenshot) -->
+  <aside class="est-nav-rail">
+    <div class="rail-brand">
+      <div class="brand-glyph"><i class="pi pi-calculator"></i></div>
+      @if (!navCollapsed()) {
+        <span class="brand-name">U2Tools</span>
+      }
+    </div>
+
+    <nav class="rail-menu" aria-label="Estimator navigation">
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeSection() === 'estimator'"
+        (click)="setSection('estimator')"
+        title="Estimator"
+      >
+        <i class="pi pi-calculator"></i>
+        @if (!navCollapsed()) {
+          <span>Estimator</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeSection() === 'my-estimations'"
+        (click)="setSection('my-estimations')"
+        title="My Estimations & History"
+      >
+        <i class="pi pi-folder-open"></i>
+        @if (!navCollapsed()) {
+          <span>My Estimations</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeSection() === 'templates'"
+        (click)="setSection('templates')"
+        title="Project Templates"
+      >
+        <i class="pi pi-clone"></i>
+        @if (!navCollapsed()) {
+          <span>Templates</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeSection() === 'ai-assistant'"
+        (click)="setSection('ai-assistant')"
+        title="AI Assistant"
+      >
+        <i class="pi pi-sparkles"></i>
+        @if (!navCollapsed()) {
+          <span>AI Assistant</span>
+        }
+      </button>
+
+      <button
+        type="button"
+        class="rail-nav-item"
+        [class.active]="activeSection() === 'settings'"
+        (click)="setSection('settings')"
+        title="Formula Settings"
+      >
+        <i class="pi pi-cog"></i>
+        @if (!navCollapsed()) {
+          <span>Settings</span>
+        }
+      </button>
+    </nav>
+
+    <button
+      type="button"
+      class="rail-collapse-btn"
+      (click)="navCollapsed.set(!navCollapsed())"
+      [title]="navCollapsed() ? 'Expand Menu' : 'Collapse Menu'"
+    >
+      <i
+        class="pi"
+        [class.pi-angle-double-right]="navCollapsed()"
+        [class.pi-angle-double-left]="!navCollapsed()"
+      ></i>
+    </button>
+  </aside>
+
+  <!-- RIGHT MAIN CONTENT AREA -->
+  <div class="est-main">
+    <!-- TOP HEADER BAR -->
+    <header class="est-header">
+      <div class="header-brand">
+        <div class="header-icon-box">
+          <i class="pi pi-calculator"></i>
+        </div>
+        <div>
+          <h1>Project Estimator</h1>
+          <p>AI-powered estimation for software projects based on PRD or business notes.</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" class="hdr-btn outline" (click)="newEstimation()">
+          <i class="pi pi-plus"></i>
+          <span>New Estimation</span>
+        </button>
+        <button type="button" class="hdr-btn outline" (click)="setSection('my-estimations')">
+          <i class="pi pi-history"></i>
+          <span>History</span>
+        </button>
+        <button type="button" class="hdr-btn outline" (click)="saveDraft()">
+          <i class="pi pi-save"></i>
+          <span>Save Draft</span>
+        </button>
+        <button type="button" class="hdr-btn primary" (click)="exportExcelReport()">
+          <i class="pi pi-file-excel"></i>
+          <span>Export Excel</span>
+        </button>
+        <button
+          type="button"
+          class="hdr-btn icon-only"
+          [class.active]="isFullScreen()"
+          (click)="toggleFullScreen()"
+          [title]="isFullScreen() ? 'Exit Full Screen' : 'Full Screen (Hide U2Tools Header)'"
+        >
+          <i
+            class="pi"
+            [class.pi-window-minimize]="isFullScreen()"
+            [class.pi-window-maximize]="!isFullScreen()"
+          ></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- VIEW 1: MAIN ESTIMATOR WORKSPACE -->
+    @if (activeSection() === 'estimator') {
+      <div class="estimator-grid">
+        <!-- LEFT COLUMN: 1. Project Input + 2. Estimation Settings -->
+        <div class="left-column">
+          <!-- Card 1: Project Input -->
+          <section class="est-card">
+            <div class="step-heading">
+              <span class="step-badge">1</span>
+              <h2>Project Input</h2>
+              <input
+                type="text"
+                class="project-name-input"
+                placeholder="Project name..."
+                [ngModel]="project().projectName"
+                (ngModelChange)="updateProjectName($event)"
+                aria-label="Project Name"
+              />
+            </div>
+
+            <div class="input-mode-tabs">
+              <button
+                type="button"
+                class="input-tab"
+                [class.active]="project().inputMode === 'upload'"
+                (click)="setInputMode('upload')"
+              >
+                <i class="pi pi-upload"></i>
+                <span>Upload PRD / Documents</span>
+              </button>
+              <button
+                type="button"
+                class="input-tab"
+                [class.active]="project().inputMode === 'notes'"
+                (click)="setInputMode('notes')"
+              >
+                <i class="pi pi-file-edit"></i>
+                <span>Enter Business / Project Notes</span>
+              </button>
+              <button
+                type="button"
+                class="input-tab"
+                [class.active]="project().inputMode === 'template'"
+                (click)="setInputMode('template')"
+              >
+                <i class="pi pi-clone"></i>
+                <span>Use Template</span>
+              </button>
+            </div>
+
+            <!-- Option A: Upload PRD / Documents -->
+            @if (project().inputMode === 'upload') {
+              <div
+                class="dropzone"
+                [class.drag-over]="isDragOver()"
+                (dragover)="onDragOver($event)"
+                (dragleave)="onDragLeave()"
+                (drop)="onFileDrop($event)"
+              >
+                <i class="pi pi-cloud-upload drop-icon"></i>
+                <p class="drop-title">Drag & drop PRD, BRD, SRS or any document here</p>
+                <span class="drop-or">or</span>
+                <button type="button" class="upload-btn" (click)="triggerFilePicker()">
+                  <i class="pi pi-upload"></i>
+                  <span>Upload File(s)</span>
+                </button>
+                <span class="drop-hint">Supported: PDF, DOCX, XLSX, TXT (Max 20 MB)</span>
+              </div>
+
+              @if (project().documents.length > 0) {
+                <div class="uploaded-files-list">
+                  @for (doc of project().documents; track doc.id) {
+                    <div class="file-row">
+                      <div class="file-icon-badge" [class]="doc.extension">
+                        {{ doc.extension.toUpperCase() }}
+                      </div>
+                      <div class="file-meta">
+                        <strong [title]="doc.name">{{ doc.name }}</strong>
+                        <span>{{ docParser.formatFileSize(doc.size) }} · {{ doc.uploadedAt }}</span>
+                      </div>
+                      <button
+                        type="button"
+                        class="file-action-btn"
+                        (click)="previewDoc.set(doc)"
+                        title="Preview extracted content"
+                      >
+                        <i class="pi pi-eye"></i>
+                      </button>
+                      <button
+                        type="button"
+                        class="file-action-btn danger"
+                        (click)="removeDocument(doc.id)"
+                        title="Remove document"
+                      >
+                        <i class="pi pi-trash"></i>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            }
+
+            <!-- Option B: Business / Project Notes -->
+            @if (project().inputMode === 'notes') {
+              <div class="notes-quick-chips">
+                <button type="button" (click)="appendNoteSection('Frontend Requirements')">+ Frontend</button>
+                <button type="button" (click)="appendNoteSection('Backend & API Requirements')">+ Backend/API</button>
+                <button type="button" (click)="appendNoteSection('Database & Integrations')">+ DB/Integrations</button>
+                <button type="button" (click)="appendNoteSection('Security & Deployment')">+ Deployment</button>
+              </div>
+              <textarea
+                class="notes-textarea"
+                rows="7"
+                placeholder="Describe project scope, business requirements, modules, APIs, database, integrations, and deployment needs..."
+                [ngModel]="project().projectNotes"
+                (ngModelChange)="updateProjectNotes($event)"
+              ></textarea>
+            }
+
+            <!-- Option C: Use Template -->
+            @if (project().inputMode === 'template') {
+              <div class="inline-template-grid">
+                @for (tpl of templates; track tpl.id) {
+                  <button
+                    type="button"
+                    class="inline-tpl-card"
+                    [class.selected]="project().selectedTemplateId === tpl.id"
+                    (click)="applyTemplate(tpl, false)"
+                  >
+                    <i class="pi" [class]="tpl.icon"></i>
+                    <div>
+                      <strong>{{ tpl.name }}</strong>
+                      <span>{{ tpl.starterFeatures.length }} modules · {{ tpl.complexity }}</span>
+                    </div>
+                  </button>
+                }
+              </div>
+            }
+          </section>
+
+          <!-- Card 2: Estimation Settings -->
+          <section class="est-card">
+            <div class="step-heading">
+              <span class="step-badge">2</span>
+              <h2>Estimation Settings</h2>
+            </div>
+
+            <div class="field-label">Development Mode *</div>
+            <div class="dev-mode-cards">
+              <button
+                type="button"
+                class="dev-mode-card"
+                [class.selected]="project().settings.developmentMode === 'manual'"
+                (click)="setDevelopmentMode('manual')"
+              >
+                <div class="mode-icon manual"><i class="pi pi-users"></i></div>
+                <div class="mode-text">
+                  <strong>Manual Developer</strong>
+                  <span>Traditional development</span>
+                </div>
+                <span class="mode-radio"></span>
+              </button>
+
+              <button
+                type="button"
+                class="dev-mode-card"
+                [class.selected]="project().settings.developmentMode === 'ai-agent'"
+                (click)="setDevelopmentMode('ai-agent')"
+              >
+                <div class="mode-icon ai"><i class="pi pi-microchip-ai"></i></div>
+                <div class="mode-text">
+                  <strong>AI Agent Developer</strong>
+                  <span>With Codex / Claude / Copilot</span>
+                </div>
+                <span class="mode-radio"></span>
+              </button>
+            </div>
+
+            <!-- AI Agent Specific Configuration -->
+            @if (project().settings.developmentMode === 'ai-agent' || project().settings.compareModes) {
+              <div class="ai-agent-config-strip">
+                <div class="setting-field">
+                  <label>AI Coding Agent</label>
+                  <select
+                    [ngModel]="project().settings.aiCodingAgent"
+                    (ngModelChange)="updateSetting('aiCodingAgent', $event, true)"
+                  >
+                    @for (a of aiAgents; track a) {
+                      <option [value]="a">{{ a }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="setting-field">
+                  <label>AI Experience</label>
+                  <select
+                    [ngModel]="project().settings.aiExperienceLevel"
+                    (ngModelChange)="updateSetting('aiExperienceLevel', $event, true)"
+                  >
+                    @for (lvl of aiExperienceLevels; track lvl) {
+                      <option [value]="lvl">{{ lvl }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="setting-field">
+                  <label>Supervision</label>
+                  <select
+                    [ngModel]="project().settings.supervisionLevel"
+                    (ngModelChange)="updateSetting('supervisionLevel', $event, true)"
+                  >
+                    @for (sup of supervisionLevels; track sup) {
+                      <option [value]="sup">{{ sup }}</option>
+                    }
+                  </select>
+                </div>
+              </div>
+            }
+
+            <div class="settings-grid">
+              <div class="setting-field">
+                <label>Project Type</label>
+                <select
+                  [ngModel]="project().settings.projectType"
+                  (ngModelChange)="updateSetting('projectType', $event)"
+                >
+                  @for (pt of projectTypes; track pt) {
+                    <option [value]="pt">{{ pt }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label>Complexity</label>
+                <select
+                  [ngModel]="project().settings.projectComplexity"
+                  (ngModelChange)="updateSetting('projectComplexity', $event, true)"
+                >
+                  @for (c of complexities; track c) {
+                    <option [value]="c">{{ c }}</option>
+                  }
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label>Team Size</label>
+                <select
+                  [ngModel]="project().settings.teamSize"
+                  (ngModelChange)="updateSetting('teamSize', +$event)"
+                >
+                  <option [value]="1">1 Developer</option>
+                  <option [value]="2">2 Developers</option>
+                  <option [value]="3">3 Developers</option>
+                  <option [value]="4">4 Developers</option>
+                  <option [value]="5">5 Developers</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label>Sprint Length</label>
+                <select
+                  [ngModel]="project().settings.sprintLengthWeeks"
+                  (ngModelChange)="updateSetting('sprintLengthWeeks', +$event)"
+                >
+                  <option [value]="1">1 Week</option>
+                  <option [value]="2">2 Weeks</option>
+                  <option [value]="3">3 Weeks</option>
+                  <option [value]="4">4 Weeks</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label>Working Hours / Day</label>
+                <select
+                  [ngModel]="project().settings.workingHoursPerDay"
+                  (ngModelChange)="updateSetting('workingHoursPerDay', +$event)"
+                >
+                  <option [value]="6">6 Hours</option>
+                  <option [value]="7">7 Hours</option>
+                  <option [value]="8">8 Hours</option>
+                  <option [value]="9">9 Hours</option>
+                </select>
+              </div>
+
+              <div class="setting-field">
+                <label>Buffer %</label>
+                <div class="suffix-input">
+                  <input
+                    type="number"
+                    min="0"
+                    max="50"
+                    [ngModel]="project().settings.bufferPercent"
+                    (ngModelChange)="updateSetting('bufferPercent', +$event)"
+                  />
+                  <span>%</span>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="generate-cta-btn"
+              [disabled]="isGenerating()"
+              (click)="generateEstimation()"
+            >
+              <i class="pi" [class.pi-spin]="isGenerating()" [class.pi-spinner]="isGenerating()" [class.pi-sparkles]="!isGenerating()"></i>
+              <span>{{ isGenerating() ? 'Analyzing & Generating...' : 'Generate Estimation' }}</span>
+            </button>
+          </section>
+        </div>
+
+        <!-- RIGHT COLUMN: ESTIMATION RESULTS -->
+        <div class="right-column">
+          <section class="est-card result-card">
+            <div class="result-header">
+              <div class="result-title-wrap">
+                <i class="pi pi-chart-bar"></i>
+                <h2>Estimation Result</h2>
+              </div>
+
+              <label class="compare-modes-toggle">
+                <span>Compare Modes</span>
+                <input
+                  type="checkbox"
+                  class="toggle-switch"
+                  [checked]="project().settings.compareModes"
+                  (change)="updateSetting('compareModes', $any($event.target).checked)"
+                />
+              </label>
+            </div>
+
+            <!-- Summary Metric Cards (Purple Manual + Green AI Agent + Green Time Saved) -->
+            <div class="summary-cards-row" [class.single-mode]="!project().settings.compareModes">
+              @if (project().settings.compareModes || project().settings.developmentMode === 'manual') {
+                <div class="summary-card manual-card">
+                  <div class="summary-left">
+                    <div class="summary-avatar manual"><i class="pi pi-user"></i></div>
+                    <div>
+                      <div class="summary-label">Manual Developer</div>
+                      <div class="summary-sub">Estimated Effort</div>
+                      <div class="summary-hours manual">{{ totals().manualHours }} Hours</div>
+                    </div>
+                  </div>
+                  <div class="summary-right">
+                    <div><i class="pi pi-calendar"></i> ~ {{ totals().manualDays }} Days</div>
+                    <div><i class="pi pi-clock"></i> ~ {{ totals().manualWeeks }} Weeks</div>
+                  </div>
+                </div>
+              }
+
+              @if (project().settings.compareModes || project().settings.developmentMode === 'ai-agent') {
+                <div class="summary-card ai-card">
+                  <div class="summary-left">
+                    <div class="summary-avatar ai"><i class="pi pi-microchip-ai"></i></div>
+                    <div>
+                      <div class="summary-label">AI Agent Developer</div>
+                      <div class="summary-sub">{{ project().settings.aiCodingAgent }}</div>
+                      <div class="summary-hours ai">{{ totals().aiHours }} Hours</div>
+                    </div>
+                  </div>
+                  <div class="summary-right">
+                    <div><i class="pi pi-calendar"></i> ~ {{ totals().aiDays }} Days</div>
+                    <div><i class="pi pi-clock"></i> ~ {{ totals().aiWeeks }} Weeks</div>
+                  </div>
+                </div>
+              }
+
+              @if (project().settings.compareModes) {
+                <div class="summary-card saved-card">
+                  <div class="saved-badge">↓ {{ totals().timeSavedPercent }}%</div>
+                  <div class="saved-label">Time Saved</div>
+                  <div class="saved-hours">{{ totals().timeSavedHours }}h faster</div>
+                </div>
+              }
+            </div>
+
+            <!-- Result Sub-Tabs -->
+            <div class="result-tabs">
+              <button
+                type="button"
+                class="res-tab"
+                [class.active]="activeResultTab() === 'breakdown'"
+                (click)="activeResultTab.set('breakdown')"
+              >
+                <i class="pi pi-list"></i> Estimation Breakdown
+              </button>
+              <button
+                type="button"
+                class="res-tab"
+                [class.active]="activeResultTab() === 'adjust'"
+                (click)="activeResultTab.set('adjust')"
+              >
+                <i class="pi pi-sliders-h"></i> Adjust Estimation
+              </button>
+              <button
+                type="button"
+                class="res-tab"
+                [class.active]="activeResultTab() === 'reasons'"
+                (click)="activeResultTab.set('reasons')"
+              >
+                <i class="pi pi-info-circle"></i> Reasons & Assumptions
+              </button>
+              <button
+                type="button"
+                class="res-tab"
+                [class.active]="activeResultTab() === 'insights'"
+                (click)="activeResultTab.set('insights')"
+              >
+                <i class="pi pi-sparkles"></i> AI Insights & Chat
+              </button>
+            </div>
+
+            <!-- SUB-TAB 1: ESTIMATION BREAKDOWN TABLE -->
+            @if (activeResultTab() === 'breakdown') {
+              <div class="table-wrap">
+                <table class="breakdown-table">
+                  <thead>
+                    <tr>
+                      <th class="col-num">#</th>
+                      <th>Feature / Module</th>
+                      <th>Complexity</th>
+                      <th class="col-manual">Manual Developer</th>
+                      <th class="col-ai">AI Agent Developer</th>
+                      <th>Adjust (± %)</th>
+                      <th>Final Effort (Hours)</th>
+                      <th>Reason for Estimation</th>
+                      <th class="col-act"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (f of project().features; track f.id; let i = $index) {
+                      <tr>
+                        <td class="col-num">{{ i + 1 }}</td>
+                        <td>
+                          <input
+                            type="text"
+                            class="inline-cell-input bold"
+                            [ngModel]="f.name"
+                            (ngModelChange)="updateFeatureField(f.id, 'name', $event)"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            class="complexity-pill"
+                            [class]="f.complexity.toLowerCase()"
+                            [ngModel]="f.complexity"
+                            (ngModelChange)="updateFeatureField(f.id, 'complexity', $event)"
+                          >
+                            <option value="Low">Low</option>
+                            <option value="Medium">Medium</option>
+                            <option value="High">High</option>
+                          </select>
+                        </td>
+                        <td class="col-manual">
+                          <input
+                            type="number"
+                            min="0"
+                            class="num-cell-input"
+                            [ngModel]="f.manualHours"
+                            (ngModelChange)="updateFeatureField(f.id, 'manualHours', +$event)"
+                            [title]="'Original generated: ' + f.originalManualHours + 'h'"
+                          />
+                        </td>
+                        <td class="col-ai">
+                          <input
+                            type="number"
+                            min="0"
+                            class="num-cell-input"
+                            [ngModel]="f.aiHours"
+                            (ngModelChange)="updateFeatureField(f.id, 'aiHours', +$event)"
+                            [title]="'Original generated: ' + f.originalAiHours + 'h'"
+                          />
+                        </td>
+                        <td>
+                          <select
+                            class="adj-select"
+                            [ngModel]="f.adjustmentPercent"
+                            (ngModelChange)="updateFeatureField(f.id, 'adjustmentPercent', +$event)"
+                          >
+                            @for (opt of adjustmentOptions; track opt) {
+                              <option [value]="opt">{{ opt > 0 ? '+' + opt : opt }}%</option>
+                            }
+                          </select>
+                        </td>
+                        <td class="col-final">{{ getFeatureFinalHours(f) }}</td>
+                        <td>
+                          <div class="reason-cell">
+                            <input
+                              type="text"
+                              class="inline-cell-input"
+                              [ngModel]="f.reason"
+                              (ngModelChange)="updateFeatureField(f.id, 'reason', $event)"
+                            />
+                            <button
+                              type="button"
+                              class="row-icon-btn"
+                              (click)="inspectedFeature.set(f)"
+                              title="View detailed Manual vs AI task breakdown"
+                            >
+                              <i class="pi pi-info-circle"></i>
+                            </button>
+                          </div>
+                        </td>
+                        <td class="col-act">
+                          <button
+                            type="button"
+                            class="row-icon-btn danger"
+                            (click)="deleteFeature(f.id)"
+                            title="Delete feature"
+                          >
+                            <i class="pi pi-trash"></i>
+                          </button>
+                        </td>
+                      </tr>
+                    } @empty {
+                      <tr>
+                        <td colspan="9" class="empty-table-cell">
+                          No features yet. Click <strong>Generate Estimation</strong> or add a feature below.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                  @if (project().features.length > 0) {
+                    <tfoot>
+                      <tr class="total-row">
+                        <td colspan="3" class="total-label">Total</td>
+                        <td class="total-manual">{{ totals().manualHours }} h</td>
+                        <td class="total-ai">{{ totals().aiHours }} h</td>
+                        <td></td>
+                        <td class="total-final">{{ totals().finalAdjustedHours }} h</td>
+                        <td colspan="2">
+                          <span class="saved-inline-pill">↓ {{ totals().timeSavedPercent }}% Saved</span>
+                        </td>
+                      </tr>
+                    </tfoot>
+                  }
+                </table>
+              </div>
+
+              <!-- Quick Add Feature Row -->
+              <div class="add-feature-bar">
+                <input
+                  type="text"
+                  placeholder="Add new feature / module..."
+                  [ngModel]="newFeatureName()"
+                  (ngModelChange)="newFeatureName.set($event)"
+                  (keydown.enter)="addManualFeature()"
+                />
+                <select
+                  [ngModel]="newFeatureComplexity()"
+                  (ngModelChange)="newFeatureComplexity.set($event)"
+                >
+                  <option value="Low">Low</option>
+                  <option value="Medium">Medium</option>
+                  <option value="High">High</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="Short estimation reason..."
+                  [ngModel]="newFeatureReason()"
+                  (ngModelChange)="newFeatureReason.set($event)"
+                  (keydown.enter)="addManualFeature()"
+                />
+                <button type="button" class="add-feat-btn" (click)="addManualFeature()">
+                  <i class="pi pi-plus"></i> Add
+                </button>
+              </div>
+            }
+
+            <!-- SUB-TAB 2: ADJUST ESTIMATION -->
+            @if (activeResultTab() === 'adjust') {
+              <div class="adjust-panel">
+                <div class="adjust-summary-strip">
+                  <div class="adj-stat">
+                    <span>Original ({{ project().settings.developmentMode === 'ai-agent' ? 'AI' : 'Manual' }})</span>
+                    <strong>
+                      {{
+                        project().settings.developmentMode === 'ai-agent'
+                          ? totals().originalAiHours
+                          : totals().originalManualHours
+                      }}h
+                    </strong>
+                  </div>
+                  <div class="adj-stat">
+                    <span>Adjusted Feature Effort</span>
+                    <strong>{{ totals().finalAdjustedHours }}h</strong>
+                  </div>
+                  <div class="adj-stat">
+                    <span>Buffer ({{ project().settings.bufferPercent }}%)</span>
+                    <strong>+{{ totals().bufferHours }}h</strong>
+                  </div>
+                  <div class="adj-stat highlight">
+                    <span>Final Effort w/ Buffer</span>
+                    <strong>
+                      {{ (totals().finalAdjustedHours + totals().bufferHours).toFixed(1) }}h
+                      ({{ totals().finalDays }}d / {{ totals().finalWeeks }}w)
+                    </strong>
+                  </div>
+                </div>
+
+                <div class="phase-sliders-grid">
+                  <div class="slider-card">
+                    <label>Contingency Buffer: <strong>{{ project().settings.bufferPercent }}%</strong></label>
+                    <input
+                      type="range"
+                      min="0"
+                      max="40"
+                      step="5"
+                      [ngModel]="project().settings.bufferPercent"
+                      (ngModelChange)="updateSetting('bufferPercent', +$event)"
+                    />
+                  </div>
+                  <div class="slider-card">
+                    <label>Testing Effort Adjustment: <strong>{{ project().settings.testingAdjustmentPercent }}%</strong></label>
+                    <input
+                      type="range"
+                      min="-30"
+                      max="50"
+                      step="5"
+                      [ngModel]="project().settings.testingAdjustmentPercent"
+                      (ngModelChange)="updateSetting('testingAdjustmentPercent', +$event, true)"
+                    />
+                  </div>
+                  <div class="slider-card">
+                    <label>Code Review Effort Adjustment: <strong>{{ project().settings.reviewAdjustmentPercent }}%</strong></label>
+                    <input
+                      type="range"
+                      min="-30"
+                      max="50"
+                      step="5"
+                      [ngModel]="project().settings.reviewAdjustmentPercent"
+                      (ngModelChange)="updateSetting('reviewAdjustmentPercent', +$event, true)"
+                    />
+                  </div>
+                  <div class="slider-card">
+                    <label>Deployment Effort Adjustment: <strong>{{ project().settings.deploymentAdjustmentPercent }}%</strong></label>
+                    <input
+                      type="range"
+                      min="-30"
+                      max="50"
+                      step="5"
+                      [ngModel]="project().settings.deploymentAdjustmentPercent"
+                      (ngModelChange)="updateSetting('deploymentAdjustmentPercent', +$event)"
+                    />
+                  </div>
+                </div>
+              </div>
+            }
+
+            <!-- SUB-TAB 3: REASONS & ASSUMPTIONS (TASK-LEVEL BREAKDOWN) -->
+            @if (activeResultTab() === 'reasons') {
+              <div class="reasons-detail-grid">
+                @for (f of project().features; track f.id) {
+                  <div class="feature-reason-card">
+                    <div class="fr-header">
+                      <strong>{{ f.name }}</strong>
+                      <span class="complexity-pill" [class]="f.complexity.toLowerCase()">{{ f.complexity }}</span>
+                    </div>
+                    <p class="fr-note">{{ f.reason }}</p>
+                    <div class="fr-split">
+                      <div class="fr-col manual">
+                        <div class="fr-col-title">Manual Developer ({{ f.manualHours }}h)</div>
+                        <ul>
+                          <li>UI implementation: {{ f.manualBreakdown.uiOrPrompt }}h</li>
+                          <li>Business logic: {{ f.manualBreakdown.businessLogicOrGeneration }}h</li>
+                          <li>API integration: {{ f.manualBreakdown.apiOrReview }}h</li>
+                          <li>Validation & error handling: {{ f.manualBreakdown.validationOrIntegration }}h</li>
+                          <li>Testing & review: {{ f.manualBreakdown.testing }}h</li>
+                        </ul>
+                      </div>
+                      <div class="fr-col ai">
+                        <div class="fr-col-title">AI Agent Developer ({{ f.aiHours }}h)</div>
+                        <ul>
+                          <li>Prompt & context prep: {{ f.aiBreakdown.uiOrPrompt }}h</li>
+                          <li>AI code generation: {{ f.aiBreakdown.businessLogicOrGeneration }}h</li>
+                          <li>Human review & fixes: {{ f.aiBreakdown.apiOrReview }}h</li>
+                          <li>Integration validation: {{ f.aiBreakdown.validationOrIntegration }}h</li>
+                          <li>Testing: {{ f.aiBreakdown.testing }}h</li>
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- SUB-TAB 4: AI INSIGHTS & EMBEDDED ESTIMATOR AI ASSISTANT -->
+            @if (activeResultTab() === 'insights') {
+              <div class="embedded-ai-wrap">
+                <app-estimator-ai-panel
+                  [project]="project()"
+                  (proposalAccepted)="onAiProposalAccepted($event)"
+                />
+              </div>
+            }
+          </section>
+
+          <!-- BOTTOM 2-CARD SUMMARY STRIP (matching screenshot) -->
+          @if (activeResultTab() === 'breakdown') {
+            <div class="bottom-insights-grid">
+              <section class="est-card compact-card">
+                <div class="card-sub-heading">
+                  <i class="pi pi-bullseye"></i>
+                  <h3>Reasons & Assumptions</h3>
+                </div>
+                <ul class="bullet-list">
+                  @for (item of project().assumptions; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              </section>
+
+              <section class="est-card compact-card">
+                <div class="card-sub-heading">
+                  <i class="pi pi-sparkles"></i>
+                  <h3>AI Insights & Recommendations</h3>
+                </div>
+                <ul class="check-list">
+                  @for (ins of project().aiInsights; track $index) {
+                    <li><i class="pi pi-check"></i> {{ ins }}</li>
+                  }
+                </ul>
+              </section>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- VIEW 2: MY ESTIMATIONS (HISTORY, DRAFTS & VERSION COMPARISON) -->
+    @if (activeSection() === 'my-estimations') {
+      <div class="section-view-wrap">
+        <section class="est-card">
+          <div class="section-view-header">
+            <div>
+              <h2>Saved Estimations & Drafts ({{ projects().length }})</h2>
+              <p>Reopen, duplicate, delete, or compare two estimation versions side by side.</p>
+            </div>
+            <button type="button" class="hdr-btn primary" (click)="newEstimation()">
+              <i class="pi pi-plus"></i> New Estimation
+            </button>
+          </div>
+
+          <div class="history-cards-grid">
+            @for (p of projects(); track p.id) {
+              @let t = getProjectTotals(p);
+              <div class="history-project-card" [class.active]="p.id === project().id">
+                <div class="hp-top">
+                  <strong>{{ p.projectName }}</strong>
+                  <span class="draft-badge" [class.draft]="p.isDraft">
+                    {{ p.isDraft ? 'Draft' : 'Saved' }}
+                  </span>
+                </div>
+                <div class="hp-meta">
+                  {{ p.settings.projectType }} · {{ p.features.length }} features ·
+                  {{ p.settings.aiCodingAgent }}
+                </div>
+                <div class="hp-metrics">
+                  <span class="m-pill manual">Manual: {{ t.manualHours }}h</span>
+                  <span class="m-pill ai">AI: {{ t.aiHours }}h</span>
+                  <span class="m-pill saved">↓ {{ t.timeSavedPercent }}%</span>
+                </div>
+                <div class="hp-actions">
+                  <button type="button" class="mini-btn primary" (click)="reopenProject(p.id)">Open</button>
+                  <button type="button" class="mini-btn" (click)="duplicateProject(p.id)">Duplicate</button>
+                  <button type="button" class="mini-btn danger" (click)="deleteProject(p.id)">Delete</button>
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+
+        <!-- Compare Two Estimation Versions -->
+        @if (projects().length >= 2) {
+          <section class="est-card">
+            <h3>Compare Estimation Versions</h3>
+            <div class="version-selectors">
+              <select [ngModel]="compareVersionAId()" (ngModelChange)="compareVersionAId.set($event)">
+                <option value="">Select Version A...</option>
+                @for (p of projects(); track p.id) {
+                  <option [value]="p.id">{{ p.projectName }}</option>
+                }
+              </select>
+              <span>vs</span>
+              <select [ngModel]="compareVersionBId()" (ngModelChange)="compareVersionBId.set($event)">
+                <option value="">Select Version B...</option>
+                @for (p of projects(); track p.id) {
+                  <option [value]="p.id">{{ p.projectName }}</option>
+                }
+              </select>
+            </div>
+
+            @if (versionComparison(); as cmp) {
+              <div class="version-diff-grid">
+                <div class="v-card">
+                  <strong>{{ cmp.a.project.projectName }}</strong>
+                  <div>Features: {{ cmp.a.project.features.length }}</div>
+                  <div>Manual: {{ cmp.a.totals.manualHours }}h ({{ cmp.a.totals.manualDays }}d)</div>
+                  <div>AI Agent: {{ cmp.a.totals.aiHours }}h ({{ cmp.a.totals.aiDays }}d)</div>
+                </div>
+                <div class="v-card">
+                  <strong>{{ cmp.b.project.projectName }}</strong>
+                  <div>Features: {{ cmp.b.project.features.length }}</div>
+                  <div>Manual: {{ cmp.b.totals.manualHours }}h ({{ cmp.b.totals.manualDays }}d)</div>
+                  <div>AI Agent: {{ cmp.b.totals.aiHours }}h ({{ cmp.b.totals.aiDays }}d)</div>
+                </div>
+              </div>
+            }
+          </section>
+        }
+      </div>
+    }
+
+    <!-- VIEW 3: TEMPLATES LIBRARY -->
+    @if (activeSection() === 'templates') {
+      <section class="est-card section-view-wrap">
+        <div class="section-view-header">
+          <div>
+            <h2>Predefined Project Templates</h2>
+            <p>Start from a proven software estimation blueprint and customize before generating.</p>
+          </div>
+        </div>
+        <div class="templates-grid">
+          @for (tpl of templates; track tpl.id) {
+            <div class="template-card">
+              <div class="tpl-icon-box"><i class="pi" [class]="tpl.icon"></i></div>
+              <h3>{{ tpl.name }}</h3>
+              <p>{{ tpl.description }}</p>
+              <div class="tpl-footer">
+                <span class="complexity-pill" [class]="tpl.complexity.toLowerCase()">{{ tpl.complexity }}</span>
+                <button type="button" class="mini-btn primary" (click)="applyTemplate(tpl, true)">
+                  Use Template
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      </section>
+    }
+
+    <!-- VIEW 4: DEDICATED ESTIMATOR AI ASSISTANT -->
+    @if (activeSection() === 'ai-assistant') {
+      <section class="est-card full-ai-section">
+        <app-estimator-ai-panel
+          [project]="project()"
+          (proposalAccepted)="onAiProposalAccepted($event)"
+        />
+      </section>
+    }
+
+    <!-- VIEW 5: FORMULA CONFIGURATION SETTINGS -->
+    @if (activeSection() === 'settings') {
+      <section class="est-card section-view-wrap">
+        <div class="section-view-header">
+          <div>
+            <h2>Configure Estimation Formulas</h2>
+            <p>Customize base hours, multipliers, and phase ratios used by Manual & AI Agent engines.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="hdr-btn outline" (click)="resetFormulaSettings()">
+              Reset Defaults
+            </button>
+            <button type="button" class="hdr-btn primary" (click)="saveFormulaSettings()">
+              Save Formulas
+            </button>
+          </div>
+        </div>
+
+        <div class="formula-grid">
+          <div class="formula-group">
+            <h4>Base Hours by Complexity</h4>
+            <label>Low (hrs) <input type="number" [(ngModel)]="formulaDraft().baseComplexityHours.Low" /></label>
+            <label>Medium (hrs) <input type="number" [(ngModel)]="formulaDraft().baseComplexityHours.Medium" /></label>
+            <label>High (hrs) <input type="number" [(ngModel)]="formulaDraft().baseComplexityHours.High" /></label>
+          </div>
+
+          <div class="formula-group">
+            <h4>Screen, API & Feature Weights</h4>
+            <label>Hours / Screen <input type="number" step="0.5" [(ngModel)]="formulaDraft().hoursPerScreen" /></label>
+            <label>Hours / API <input type="number" step="0.5" [(ngModel)]="formulaDraft().hoursPerApi" /></label>
+            <label>3rd-Party Integration (hrs) <input type="number" [(ngModel)]="formulaDraft().integrationHours" /></label>
+            <label>RBAC (hrs) <input type="number" [(ngModel)]="formulaDraft().rbacHours" /></label>
+            <label>Deployment Base (hrs) <input type="number" [(ngModel)]="formulaDraft().deploymentBaseHours" /></label>
+          </div>
+
+          <div class="formula-group">
+            <h4>Manual & AI Multipliers</h4>
+            <label>Manual Multiplier <input type="number" step="0.05" [(ngModel)]="formulaDraft().manualMultiplier" /></label>
+            <label>OpenAI Codex Factor <input type="number" step="0.05" [(ngModel)]="formulaDraft().aiAgentMultipliers['OpenAI Codex']" /></label>
+            <label>Claude Code Factor <input type="number" step="0.05" [(ngModel)]="formulaDraft().aiAgentMultipliers['Claude Code']" /></label>
+            <label>GitHub Copilot Factor <input type="number" step="0.05" [(ngModel)]="formulaDraft().aiAgentMultipliers['GitHub Copilot']" /></label>
+          </div>
+
+          <div class="formula-group">
+            <h4>Phase Ratios & Buffer</h4>
+            <label>Manual Testing Ratio <input type="number" step="0.02" [(ngModel)]="formulaDraft().testingRatio" /></label>
+            <label>AI Prompt Prep Ratio <input type="number" step="0.02" [(ngModel)]="formulaDraft().aiPromptPrepRatio" /></label>
+            <label>AI Human Review Ratio <input type="number" step="0.02" [(ngModel)]="formulaDraft().aiHumanReviewRatio" /></label>
+            <label>Default Buffer (%) <input type="number" [(ngModel)]="formulaDraft().defaultBufferPercent" /></label>
+          </div>
+        </div>
+      </section>
+    }
+  </div>
+
+  <!-- DOCUMENT PREVIEW MODAL -->
+  @if (previewDoc(); as doc) {
+    <div class="modal-backdrop" (click)="previewDoc.set(null)">
+      <div class="est-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <h3>{{ doc.name }}</h3>
+            <span>{{ docParser.formatFileSize(doc.size) }} · Extracted Context Preview</span>
+          </div>
+          <button type="button" class="modal-close" (click)="previewDoc.set(null)">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+        @if (doc.extractionNote) {
+          <div class="extract-warn">{{ doc.extractionNote }}</div>
+        }
+        <pre class="doc-preview-box">{{ doc.extractedText }}</pre>
+      </div>
+    </div>
+  }
+
+  <!-- FEATURE TASK-BREAKDOWN INSPECTION MODAL -->
+  @if (inspectedFeature(); as feat) {
+    <div class="modal-backdrop" (click)="inspectedFeature.set(null)">
+      <div class="est-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <h3>{{ feat.name }}</h3>
+            <span>{{ feat.reason }}</span>
+          </div>
+          <button type="button" class="modal-close" (click)="inspectedFeature.set(null)">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+
+        <div class="fr-split">
+          <div class="fr-col manual">
+            <div class="fr-col-title">Manual Developer ({{ feat.manualHours }}h)</div>
+            <ul>
+              <li>UI implementation: {{ feat.manualBreakdown.uiOrPrompt }}h</li>
+              <li>Business logic: {{ feat.manualBreakdown.businessLogicOrGeneration }}h</li>
+              <li>API integration: {{ feat.manualBreakdown.apiOrReview }}h</li>
+              <li>Validation & error handling: {{ feat.manualBreakdown.validationOrIntegration }}h</li>
+              <li>Testing & review: {{ feat.manualBreakdown.testing }}h</li>
+            </ul>
+          </div>
+          <div class="fr-col ai">
+            <div class="fr-col-title">AI Agent Developer ({{ feat.aiHours }}h)</div>
+            <ul>
+              <li>Prompt & context prep: {{ feat.aiBreakdown.uiOrPrompt }}h</li>
+              <li>AI code generation: {{ feat.aiBreakdown.businessLogicOrGeneration }}h</li>
+              <li>Human review & corrections: {{ feat.aiBreakdown.apiOrReview }}h</li>
+              <li>Integration validation: {{ feat.aiBreakdown.validationOrIntegration }}h</li>
+              <li>Testing: {{ feat.aiBreakdown.testing }}h</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
