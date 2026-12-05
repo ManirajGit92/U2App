@@ -1813,7 +1813,15 @@ import { Theme } from '../../../core/services/theme.service';
       white-space: nowrap;
       animation: floatTooltip 3s ease-in-out infinite alternate;
       cursor: pointer;
-      pointer-events: auto;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.2s ease, visibility 0.2s ease;
+    }
+
+    .floating-launcher:hover .launcher-bubble {
+      opacity: 1;
+      visibility: visible;
     }
 
     .launcher-bubble.flip-right {

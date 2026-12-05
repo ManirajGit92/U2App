@@ -1,0 +1,438 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.compare-editor-card {
+  --editor-font: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  --editor-font-size: 13px;
+  --editor-line-height: 24px;
+  --editor-pad-y: 10px;
+  --editor-pad-x: 12px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #e4e1f4;
+  box-shadow: 0 2px 12px rgba(79, 70, 229, 0.06);
+  overflow: hidden;
+}
+
+/* ── Compact Card Header ────────────────────────────────────────────────── */
+.editor-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 38px;
+  padding: 0 10px 0 12px;
+  background: #faf9ff;
+  border-bottom: 1px solid #eceaf7;
+  flex-shrink: 0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.header-doc-icon {
+  font-size: 13px;
+  color: #6d28d9;
+}
+
+.editor-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.meta-pill {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #f1effb;
+  color: #5b21b6;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.expand-chip-btn {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid #ddd6fe;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #ede9fe;
+  }
+}
+
+.header-icon-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  transition: background 0.14s ease, color 0.14s ease;
+
+  &:hover,
+  &.active {
+    background: #ede9fe;
+    color: #5b21b6;
+  }
+}
+
+.header-menu-wrap {
+  position: relative;
+}
+
+.editor-dropdown {
+  position: absolute;
+  right: 0;
+  top: 30px;
+  z-index: 40;
+  min-width: 144px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 9px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+
+    i {
+      font-size: 11.5px;
+      color: #6d28d9;
+    }
+
+    &:hover {
+      background: #f5f3ff;
+      color: #5b21b6;
+    }
+
+    &.danger {
+      i {
+        color: #dc2626;
+      }
+      &:hover {
+        background: #fef2f2;
+        color: #dc2626;
+      }
+    }
+  }
+}
+
+/* ── Inline JSON Error Bar ──────────────────────────────────────────────── */
+.json-error-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: #fef2f2;
+  border-bottom: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 11.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+
+  .json-err-msg {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fix-btn {
+    padding: 2px 8px;
+    border-radius: 5px;
+    border: 1px solid #fca5a5;
+    background: #ffffff;
+    color: #b91c1c;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover {
+      background: #fee2e2;
+    }
+  }
+}
+
+/* ── Main Viewport ──────────────────────────────────────────────────────── */
+.editor-viewport {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+/* ── Gutter with Diff Markers, Line Numbers, Fold Chevrons ──────────────── */
+.editor-gutter {
+  min-width: 58px;
+  flex-shrink: 0;
+  background: #fcfcff;
+  border-right: 1px solid #f0eff7;
+  overflow: hidden;
+  user-select: none;
+}
+
+.gutter-inner {
+  padding: var(--editor-pad-y) 4px var(--editor-pad-y) 0;
+}
+
+.gutter-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: var(--editor-line-height);
+  line-height: var(--editor-line-height);
+  font-family: var(--editor-font);
+  font-size: 12px;
+  color: #94a3b8;
+  padding-left: 8px;
+
+  .diff-gutter-bar {
+    position: absolute;
+    left: 2px;
+    top: 3px;
+    bottom: 3px;
+    width: 3.5px;
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  &.diff-added .diff-gutter-bar {
+    background: #22c55e;
+  }
+  &.diff-removed .diff-gutter-bar {
+    background: #ef4444;
+  }
+  &.diff-modified .diff-gutter-bar {
+    background: #eab308;
+  }
+
+  &.active-diff {
+    color: #5b21b6;
+    font-weight: 700;
+  }
+}
+
+.line-num {
+  min-width: 24px;
+  text-align: right;
+}
+
+.fold-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+
+  &:hover,
+  &.collapsed {
+    background: #ede9fe;
+    color: #5b21b6;
+  }
+}
+
+.fold-spacer {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+}
+
+/* ── Code Canvas & Overlay Textarea ─────────────────────────────────────── */
+.editor-canvas {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.highlight-layer,
+.code-input-layer {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: var(--editor-pad-y) var(--editor-pad-x);
+  font-family: var(--editor-font);
+  font-size: var(--editor-font-size);
+  line-height: var(--editor-line-height);
+  letter-spacing: 0;
+  tab-size: 2;
+  white-space: pre;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.highlight-layer {
+  pointer-events: none;
+  color: #1e293b;
+  z-index: 1;
+
+  &.interactive-folded {
+    pointer-events: auto;
+    cursor: text;
+  }
+}
+
+.highlight-inner {
+  min-width: 100%;
+  width: max-content;
+}
+
+.code-line {
+  position: relative;
+  height: var(--editor-line-height);
+  line-height: var(--editor-line-height);
+  white-space: pre;
+  border-radius: 4px;
+  padding: 0 4px;
+  margin: 0 -4px;
+
+  &.diff-added {
+    background: #dcfce7;
+  }
+
+  &.diff-removed {
+    background: #fee2e2;
+  }
+
+  &.diff-modified {
+    background: #fef9c3;
+  }
+
+  &.active-diff {
+    box-shadow: inset 0 0 0 1.5px #7c3aed;
+  }
+}
+
+.code-input-layer {
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: transparent;
+  caret-color: #5b21b6;
+  -webkit-text-fill-color: transparent;
+
+  &::selection {
+    background: rgba(124, 58, 237, 0.2);
+  }
+
+  &::placeholder {
+    color: #94a3b8;
+    -webkit-text-fill-color: #94a3b8;
+  }
+}
+
+.collapsed-pill {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid #ddd6fe;
+  border-radius: 999px;
+  background: #f5f3ff;
+  color: #6d28d9;
+  font-family: var(--font-family, 'Inter', sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: #ede9fe;
+  }
+}
+
+/* ── JSON Syntax Highlighting Colors (matching screenshot) ──────────────── */
+.tok-json-key {
+  color: #991b1b;
+}
+
+.tok-json-string {
+  color: #1d4ed8;
+}
+
+.tok-json-number {
+  color: #15803d;
+}
+
+.tok-json-bool {
+  color: #7c3aed;
+}
+
+.tok-json-punct {
+  color: #475569;
+}
+
+.tok-text {
+  color: #1e293b;
+}
+
+/* ── Slim Text Metrics Footer ───────────────────────────────────────────── */
+.text-metrics-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  background: #faf9ff;
+  border-top: 1px solid #eceaf7;
+  font-size: 11px;
+  color: #64748b;
+  flex-shrink: 0;
+}

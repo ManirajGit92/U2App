@@ -1,0 +1,192 @@
+<div class="compare-editor-card">
+  <!-- Compact Card Header matching screenshot -->
+  <div class="editor-card-header">
+    <div class="header-left">
+      <i class="pi pi-file-edit header-doc-icon"></i>
+      <span class="editor-title">{{ title() }}</span>
+    </div>
+
+    <div class="header-right">
+      <span class="meta-pill">
+        {{ mode() === 'json' ? 'JSON' : 'TEXT' }} ({{ lineCount() }} {{ lineCount() === 1 ? 'line' : 'lines' }})
+      </span>
+
+      @if (hasCollapsedBlocks()) {
+        <button
+          type="button"
+          class="expand-chip-btn"
+          (click)="expandAll()"
+          title="Expand all collapsed blocks to edit"
+        >
+          Expand All
+        </button>
+      }
+
+      <button
+        type="button"
+        class="header-icon-btn"
+        [class.active]="isEditorFullscreen()"
+        (click)="toggleFullscreen.emit()"
+        [title]="isEditorFullscreen() ? 'Exit Full Screen' : 'Full Screen Editor'"
+      >
+        <i
+          class="pi"
+          [class.pi-window-minimize]="isEditorFullscreen()"
+          [class.pi-window-maximize]="!isEditorFullscreen()"
+        ></i>
+      </button>
+
+      <div class="header-menu-wrap">
+        <button
+          type="button"
+          class="header-icon-btn"
+          (click)="toggleMenu($event)"
+          title="More actions"
+        >
+          <i class="pi pi-ellipsis-v"></i>
+        </button>
+
+        @if (menuOpen()) {
+          <div class="editor-dropdown" (click)="$event.stopPropagation()">
+            @if (mode() === 'json') {
+              <button type="button" (click)="onMenuAction('beautify', $event)">
+                <i class="pi pi-sparkles"></i> Beautify JSON
+              </button>
+            }
+            <button type="button" (click)="onMenuAction('import', $event)">
+              <i class="pi pi-upload"></i> Import File
+            </button>
+            <button type="button" (click)="onMenuAction('export', $event)">
+              <i class="pi pi-download"></i> Export File
+            </button>
+            <button type="button" (click)="onMenuAction('copy', $event)">
+              <i class="pi pi-copy"></i> Copy Content
+            </button>
+            <button type="button" class="danger" (click)="onMenuAction('clear', $event)">
+              <i class="pi pi-trash"></i> Clear
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Inline JSON validation error banner -->
+  @if (mode() === 'json' && jsonError()) {
+    <div class="json-error-bar" role="alert">
+      <i class="pi pi-exclamation-circle"></i>
+      <span class="json-err-msg">Invalid JSON: {{ jsonError() }}</span>
+      <button type="button" class="fix-btn" (click)="beautifyRequested.emit()">
+        Auto-Fix
+      </button>
+    </div>
+  }
+
+  <!-- Editor Viewport -->
+  <div class="editor-viewport">
+    <!-- Gutter: Colored diff bar + line numbers + JSON fold chevrons -->
+    <div #gutterLayer class="editor-gutter" aria-hidden="true">
+      <div class="gutter-inner">
+        @for (line of visibleLines(); track line.lineIndex) {
+          <div
+            class="gutter-row"
+            [class.diff-added]="line.diffKind === 'added'"
+            [class.diff-removed]="line.diffKind === 'removed'"
+            [class.diff-modified]="line.diffKind === 'modified'"
+            [class.active-diff]="line.isActiveDiff"
+          >
+            <span class="diff-gutter-bar"></span>
+            <span class="line-num">{{ line.lineNumber }}</span>
+            @if (mode() === 'json') {
+              @if (line.foldRange) {
+                <button
+                  type="button"
+                  class="fold-btn"
+                  [class.collapsed]="line.isCollapsed"
+                  (click)="toggleFold(line.lineIndex, $event)"
+                  [title]="line.isCollapsed ? 'Expand ' + line.foldRange.label : 'Collapse ' + line.foldRange.label"
+                >
+                  <svg width="10" height="10" viewBox="0 0 16 16" fill="currentColor">
+                    @if (line.isCollapsed) {
+                      <polygon points="5,3 12,8 5,13" />
+                    } @else {
+                      <polygon points="3,5 13,5 8,12" />
+                    }
+                  </svg>
+                </button>
+              } @else {
+                <span class="fold-spacer"></span>
+              }
+            }
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Code Canvas -->
+    <div class="editor-canvas">
+      <div
+        #highlightLayer
+        class="highlight-layer"
+        [class.interactive-folded]="hasCollapsedBlocks()"
+        (scroll)="hasCollapsedBlocks() ? onFoldedScroll() : null"
+      >
+        <div class="highlight-inner">
+          @for (line of visibleLines(); track line.lineIndex) {
+            <div
+              class="code-line"
+              [class.diff-added]="line.diffKind === 'added'"
+              [class.diff-removed]="line.diffKind === 'removed'"
+              [class.diff-modified]="line.diffKind === 'modified'"
+              [class.active-diff]="line.isActiveDiff"
+              (click)="hasCollapsedBlocks() ? focusLineForEditing(line.lineIndex) : null"
+            >
+              @for (tok of line.tokens; track $index) {
+                <span [class]="tok.cssClass">{{ tok.text }}</span>
+              }
+              @if (line.isCollapsed) {
+                <button
+                  type="button"
+                  class="collapsed-pill"
+                  (click)="toggleFold(line.lineIndex, $event)"
+                  title="Expand collapsed JSON block"
+                >
+                  ··· {{ line.hiddenLineCount }} {{ line.hiddenLineCount === 1 ? 'line' : 'lines' }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (!hasCollapsedBlocks()) {
+        <textarea
+          #codeTextarea
+          class="code-input-layer"
+          spellcheck="false"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          wrap="off"
+          [value]="content()"
+          [placeholder]="mode() === 'json' ? '{\n  &quot;key&quot;: &quot;value&quot;\n}' : 'Paste or type text here...'"
+          (input)="onTextareaInput($event)"
+          (scroll)="onTextareaScroll()"
+          (keydown)="onTextareaKeydown($event)"
+          [attr.aria-label]="title()"
+        ></textarea>
+      }
+    </div>
+  </div>
+
+  <!-- Slim Text Metrics footer in Text mode -->
+  @if (mode() === 'text') {
+    <div class="text-metrics-bar">
+      <span>{{ textMetrics().chars }} chars</span>
+      <span>·</span>
+      <span>{{ textMetrics().words }} words</span>
+      <span>·</span>
+      <span>{{ textMetrics().lines }} lines</span>
+    </div>
+  }
+</div>

@@ -1,0 +1,788 @@
+<div
+  class="compare-workspace"
+  [class.sidebar-collapsed]="sidebarCollapsed()"
+  [class.is-resizing]="isResizingSplit()"
+>
+  <!-- Hidden file input for Import -->
+  <input
+    #importFileInput
+    type="file"
+    accept=".json,.txt,.md,.log,.csv,.xml,.yaml,.yml"
+    class="visually-hidden"
+    (change)="onImportFileSelected($event)"
+  />
+
+  <!-- LEFT SIDEBAR -->
+  <aside class="compare-sidebar" [class.collapsed]="sidebarCollapsed()">
+    <!-- Slim Purple Accent Rail -->
+    <div class="sidebar-accent-rail">
+      <button
+        type="button"
+        class="rail-brand-btn"
+        (click)="toggleSidebar()"
+        [title]="sidebarCollapsed() ? 'Expand Sidebar' : 'Collapse Sidebar'"
+      >
+        <i class="pi pi-search"></i>
+      </button>
+
+      @if (sidebarCollapsed()) {
+        <div class="rail-quick-actions">
+          <button type="button" class="rail-icon-btn" (click)="addContent()" title="Add Content">
+            <i class="pi pi-plus"></i>
+          </button>
+          <button type="button" class="rail-icon-btn" (click)="runCompare()" title="Compare">
+            <i class="pi pi-arrow-right-arrow-left"></i>
+          </button>
+          <button type="button" class="rail-icon-btn" (click)="openImportModal()" title="Import File">
+            <i class="pi pi-upload"></i>
+          </button>
+          <button type="button" class="rail-icon-btn" (click)="openExportModal()" title="Export File">
+            <i class="pi pi-download"></i>
+          </button>
+          <button
+            type="button"
+            class="rail-icon-btn"
+            [class.active]="isFullScreen()"
+            (click)="toggleFullScreen()"
+            [title]="isFullScreen() ? 'Exit Full Screen' : 'Full Screen (Hide Header)'"
+          >
+            <i
+              class="pi"
+              [class.pi-window-minimize]="isFullScreen()"
+              [class.pi-window-maximize]="!isFullScreen()"
+            ></i>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="rail-expand-btn"
+          (click)="toggleSidebar()"
+          title="Expand Sidebar"
+        >
+          <i class="pi pi-angle-double-right"></i>
+        </button>
+      }
+    </div>
+
+    <!-- Expanded Sidebar Body -->
+    @if (!sidebarCollapsed()) {
+      <div class="sidebar-body">
+        <!-- Sidebar Heading -->
+        <div class="sidebar-header">
+          <div class="brand-icon-box">
+            <i class="pi pi-search"></i>
+          </div>
+          <div class="brand-meta">
+            <h1 class="brand-title">Text / JSON Compare</h1>
+            <p class="brand-subtitle">Paste your content below and compare instantly.</p>
+          </div>
+        </div>
+
+        <div class="sidebar-scroll">
+          <!-- 1. My Contents Accordion -->
+          <section class="sidebar-section my-contents-section" [class.expanded]="myContentsExpanded()">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="myContentsExpanded.set(!myContentsExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-folder section-icon"></i>
+                <span class="section-heading">My Contents</span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="myContentsExpanded()"
+                [class.pi-chevron-right]="!myContentsExpanded()"
+              ></i>
+            </button>
+
+            @if (myContentsExpanded()) {
+              <button type="button" class="add-content-btn" (click)="addContent()">
+                <i class="pi pi-plus"></i>
+                <span>Add Content</span>
+              </button>
+
+              <div class="search-box">
+                <input
+                  type="text"
+                  class="search-input"
+                  placeholder="Search contents..."
+                  [ngModel]="docService.searchQuery()"
+                  (ngModelChange)="docService.searchQuery.set($event)"
+                  aria-label="Search saved comparison documents"
+                />
+                <i class="pi pi-search search-icon"></i>
+              </div>
+
+              <div class="doc-list" role="listbox" aria-label="Saved comparison documents">
+                @for (doc of filteredDocs(); track doc.id) {
+                  <div
+                    class="doc-item"
+                    [class.active]="doc.id === activeDoc().id"
+                    (click)="selectDocument(doc)"
+                    role="option"
+                    [attr.aria-selected]="doc.id === activeDoc().id"
+                  >
+                    <span class="doc-code-icon">{{ doc.mode === 'json' ? '{}' : 'Aa' }}</span>
+
+                    @if (renamingDocId() === doc.id) {
+                      <input
+                        type="text"
+                        class="rename-input"
+                        [ngModel]="renameDraft()"
+                        (ngModelChange)="renameDraft.set($event)"
+                        (keydown.enter)="commitRename(doc.id)"
+                        (keydown.escape)="cancelRename()"
+                        (blur)="commitRename(doc.id)"
+                        (click)="$event.stopPropagation()"
+                        autofocus
+                      />
+                    } @else {
+                      <span class="doc-name" [title]="doc.name">{{ doc.name }}</span>
+                    }
+
+                    <span class="doc-status-dot" [class.online]="doc.id === activeDoc().id"></span>
+
+                    <div class="doc-menu-wrap">
+                      <button
+                        type="button"
+                        class="doc-menu-btn"
+                        (click)="toggleDocMenu(doc.id, $event)"
+                        title="Document actions"
+                      >
+                        <i class="pi pi-ellipsis-v"></i>
+                      </button>
+
+                      @if (openMenuDocId() === doc.id) {
+                        <div class="doc-dropdown" (click)="$event.stopPropagation()">
+                          <button type="button" (click)="startRename(doc, $event)">
+                            <i class="pi pi-pencil"></i> Rename
+                          </button>
+                          <button
+                            type="button"
+                            class="danger"
+                            (click)="confirmDeleteDocument(doc, $event)"
+                          >
+                            <i class="pi pi-trash"></i> Delete
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                } @empty {
+                  <div class="empty-docs">No matching contents</div>
+                }
+              </div>
+            }
+          </section>
+
+          <!-- 2. Controls Accordion -->
+          <section class="sidebar-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="controlsExpanded.set(!controlsExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-sliders-h section-icon"></i>
+                <span class="section-heading">Controls</span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="controlsExpanded()"
+                [class.pi-chevron-right]="!controlsExpanded()"
+              ></i>
+            </button>
+
+            @if (controlsExpanded()) {
+              <div class="controls-grid">
+                <button type="button" class="ctrl-btn" (click)="openImportModal()">
+                  <i class="pi pi-upload"></i>
+                  <span>Import from File</span>
+                </button>
+                <button type="button" class="ctrl-btn" (click)="openExportModal()">
+                  <i class="pi pi-download"></i>
+                  <span>Export to File</span>
+                </button>
+
+                <button type="button" class="ctrl-btn" (click)="expandAll()">
+                  <i class="pi pi-angle-double-down"></i>
+                  <span>Expand All</span>
+                </button>
+                <button type="button" class="ctrl-btn" (click)="collapseAll()">
+                  <i class="pi pi-angle-double-up"></i>
+                  <span>Collapse All</span>
+                </button>
+
+                <button type="button" class="ctrl-btn primary-ctrl" (click)="runCompare()">
+                  <i class="pi pi-arrow-right-arrow-left"></i>
+                  <span>Compare</span>
+                </button>
+                <button
+                  type="button"
+                  class="ctrl-btn"
+                  [class.active-ctrl]="isFullScreen()"
+                  (click)="toggleFullScreen()"
+                >
+                  <i
+                    class="pi"
+                    [class.pi-window-minimize]="isFullScreen()"
+                    [class.pi-window-maximize]="!isFullScreen()"
+                  ></i>
+                  <span>{{ isFullScreen() ? 'Exit Full' : 'Full Screen' }}</span>
+                </button>
+              </div>
+            }
+          </section>
+
+          <!-- 3. Compare Options Accordion -->
+          <section class="sidebar-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="optionsExpanded.set(!optionsExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-cog section-icon"></i>
+                <span class="section-heading">Compare Options</span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="optionsExpanded()"
+                [class.pi-chevron-right]="!optionsExpanded()"
+              ></i>
+            </button>
+
+            @if (optionsExpanded()) {
+              <div class="options-list">
+                <label class="option-row">
+                  <span class="option-label">Highlight Differences</span>
+                  <input
+                    type="checkbox"
+                    class="toggle-switch"
+                    [checked]="options().highlightDifferences"
+                    (change)="updateOption('highlightDifferences', $any($event.target).checked)"
+                  />
+                </label>
+
+                <label class="option-row">
+                  <span class="option-label">Ignore Formatting (Spaces)</span>
+                  <input
+                    type="checkbox"
+                    class="toggle-switch"
+                    [checked]="options().ignoreWhitespace"
+                    (change)="updateOption('ignoreWhitespace', $any($event.target).checked)"
+                  />
+                </label>
+
+                @if (mode() === 'text') {
+                  <label class="option-row">
+                    <span class="option-label">Ignore Case</span>
+                    <input
+                      type="checkbox"
+                      class="toggle-switch"
+                      [checked]="options().ignoreCase"
+                      (change)="updateOption('ignoreCase', $any($event.target).checked)"
+                    />
+                  </label>
+                }
+
+                @if (mode() === 'json') {
+                  <label class="option-row">
+                    <span class="option-label">Compare JSON Structures</span>
+                    <input
+                      type="checkbox"
+                      class="toggle-switch"
+                      [checked]="options().compareJsonStructures"
+                      (change)="updateOption('compareJsonStructures', $any($event.target).checked)"
+                    />
+                  </label>
+                }
+
+                <label class="option-row">
+                  <span class="option-label">Synchronize Scrolling</span>
+                  <input
+                    type="checkbox"
+                    class="toggle-switch"
+                    [checked]="options().syncScroll"
+                    (change)="updateOption('syncScroll', $any($event.target).checked)"
+                  />
+                </label>
+              </div>
+            }
+          </section>
+
+          <!-- 4. Legend (Differences) Accordion -->
+          <section class="sidebar-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="legendExpanded.set(!legendExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-bookmark section-icon"></i>
+                <span class="section-heading">Legend (Differences)</span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="legendExpanded()"
+                [class.pi-chevron-right]="!legendExpanded()"
+              ></i>
+            </button>
+
+            @if (legendExpanded()) {
+              <div class="legend-list">
+                <div class="legend-item">
+                  <span class="legend-swatch added"></span>
+                  <span class="legend-text">Added / New</span>
+                  <span class="legend-count added">{{ diffResult().addedCount }}</span>
+                </div>
+                <div class="legend-item">
+                  <span class="legend-swatch removed"></span>
+                  <span class="legend-text">Removed</span>
+                  <span class="legend-count removed">{{ diffResult().removedCount }}</span>
+                </div>
+                <div class="legend-item">
+                  <span class="legend-swatch modified"></span>
+                  <span class="legend-text">Modified / Changed</span>
+                  <span class="legend-count modified">{{ diffResult().modifiedCount }}</span>
+                </div>
+              </div>
+            }
+          </section>
+
+          <!-- 5. AI Assistant Accordion -->
+          <section class="sidebar-section ai-section">
+            <button
+              type="button"
+              class="section-toggle-header"
+              (click)="aiExpanded.set(!aiExpanded())"
+            >
+              <span class="section-label-row">
+                <i class="pi pi-sparkles section-icon"></i>
+                <span class="section-heading">AI Assistant</span>
+                <span
+                  class="info-badge"
+                  title="Ask AI to explain differences, fix JSON, format, or merge Content 1 and Content 2."
+                  (click)="$event.stopPropagation()"
+                >
+                  i
+                </span>
+              </span>
+              <i
+                class="pi"
+                [class.pi-chevron-down]="aiExpanded()"
+                [class.pi-chevron-right]="!aiExpanded()"
+              ></i>
+            </button>
+
+            @if (aiExpanded()) {
+              <div class="ai-intro-card">
+                <div class="ai-bot-avatar">
+                  <i class="pi pi-microchip-ai"></i>
+                </div>
+                <p class="ai-intro-text">
+                  Ask me to compare, merge, fix, format, or update your JSON/text.
+                </p>
+              </div>
+
+              @if (aiMessages().length > 0) {
+                <div class="ai-messages-feed">
+                  @for (msg of aiMessages(); track msg.id) {
+                    <div
+                      class="ai-msg"
+                      [class.user-msg]="msg.role === 'user'"
+                      [class.assistant-msg]="msg.role === 'assistant'"
+                      [class.error-msg]="msg.isError"
+                    >
+                      <p class="ai-msg-text">{{ msg.text }}</p>
+
+                      @if (msg.proposal) {
+                        <div class="proposal-inline-actions">
+                          @if (msg.proposal.status === 'pending') {
+                            <button
+                              type="button"
+                              class="proposal-btn review"
+                              (click)="openProposalReview(msg.proposal)"
+                            >
+                              Review
+                            </button>
+                            <button
+                              type="button"
+                              class="proposal-btn apply"
+                              (click)="applyAiProposal(msg.proposal)"
+                            >
+                              Apply
+                            </button>
+                            <button
+                              type="button"
+                              class="proposal-btn reject"
+                              (click)="rejectAiProposal(msg.proposal)"
+                            >
+                              Reject
+                            </button>
+                          } @else if (msg.proposal.status === 'applied') {
+                            <span class="proposal-badge applied">
+                              <i class="pi pi-check"></i> Applied
+                            </span>
+                          } @else {
+                            <span class="proposal-badge rejected">Rejected</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (aiLoading()) {
+                <div class="ai-loading-pill">
+                  <i class="pi pi-spin pi-spinner"></i>
+                  <span>Analyzing contents...</span>
+                </div>
+              }
+
+              <form class="ai-input-row" (ngSubmit)="sendAiRequest()">
+                <input
+                  type="text"
+                  class="ai-input"
+                  name="aiPrompt"
+                  placeholder="Type your request..."
+                  [ngModel]="aiPrompt()"
+                  (ngModelChange)="aiPrompt.set($event)"
+                  [disabled]="aiLoading()"
+                  aria-label="AI Assistant prompt"
+                />
+                <button
+                  type="submit"
+                  class="ai-send-btn"
+                  [disabled]="aiLoading() || !aiPrompt().trim()"
+                  title="Send request"
+                >
+                  <i class="pi pi-send"></i>
+                </button>
+              </form>
+            }
+          </section>
+        </div>
+
+        <!-- Sidebar Footer Collapse -->
+        <div class="sidebar-footer">
+          <button
+            type="button"
+            class="collapse-sidebar-btn"
+            (click)="toggleSidebar()"
+            title="Collapse sidebar"
+          >
+            <i class="pi pi-angle-double-left"></i>
+          </button>
+        </div>
+      </div>
+    }
+  </aside>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="main-workspace">
+    <!-- Slim Top Action Bar matching screenshot -->
+    <div class="workspace-topbar">
+      <div class="topbar-left">
+        <div class="mode-pills" role="tablist" aria-label="Comparison mode">
+          <button
+            type="button"
+            role="tab"
+            class="mode-pill-btn"
+            [class.active]="mode() === 'json'"
+            (click)="setMode('json')"
+          >
+            <i class="pi pi-code"></i>
+            <span>JSON</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="mode-pill-btn"
+            [class.active]="mode() === 'text'"
+            (click)="setMode('text')"
+          >
+            <i class="pi pi-align-left"></i>
+            <span>Text</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button type="button" class="top-primary-btn" (click)="runCompare()">
+          <i class="pi pi-arrow-right-arrow-left"></i>
+          <span>Compare</span>
+        </button>
+
+        <span class="top-divider"></span>
+
+        <button type="button" class="top-ghost-btn" (click)="expandAll()">
+          <i class="pi pi-angle-double-down"></i>
+          <span>Expand All</span>
+        </button>
+        <button type="button" class="top-ghost-btn" (click)="collapseAll()">
+          <i class="pi pi-angle-double-up"></i>
+          <span>Collapse All</span>
+        </button>
+
+        <!-- Difference Counter & Prev/Next Navigation -->
+        <div class="diff-nav-pill" [class.has-diffs]="diffResult().totalDiffs > 0">
+          <span class="diff-count-label">
+            @if (diffResult().totalDiffs === 0) {
+              0 diffs · 100% match
+            } @else {
+              {{ currentDiffIndex() >= 0 ? currentDiffIndex() + 1 + '/' : '' }}{{ diffResult().totalDiffs }}
+              {{ diffResult().totalDiffs === 1 ? 'diff' : 'diffs' }}
+              · {{ diffResult().matchPercentage }}%
+            }
+          </span>
+          @if (diffResult().totalDiffs > 0) {
+            <button
+              type="button"
+              class="diff-nav-btn"
+              (click)="navigateDiff(-1)"
+              title="Previous difference"
+            >
+              <i class="pi pi-chevron-up"></i>
+            </button>
+            <button
+              type="button"
+              class="diff-nav-btn"
+              (click)="navigateDiff(1)"
+              title="Next difference"
+            >
+              <i class="pi pi-chevron-down"></i>
+            </button>
+          }
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="top-ghost-btn" (click)="addContent()">
+          <i class="pi pi-plus"></i>
+          <span>Add Content</span>
+        </button>
+
+        <button type="button" class="top-ghost-btn history-pill" (click)="toggleHistory()">
+          <i class="pi pi-history"></i>
+          <span>History</span>
+          <span class="pro-badge">PRO</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Optional History Drawer (preserves existing PRO History feature) -->
+    @if (showHistory()) {
+      <div class="history-drawer">
+        <div class="history-drawer-content">
+          @if (!supabaseService.isAuthenticated()) {
+            <span>🔒 Sign in with Google to view saved cloud comparison history.</span>
+            <button
+              type="button"
+              class="history-action-btn"
+              (click)="supabaseService.signInWithGoogle()"
+            >
+              Sign in with Google
+            </button>
+          } @else if (!supabaseService.isPremiumUser()) {
+            <span>⭐ Comparison cloud history is a PRO feature.</span>
+          } @else {
+            <span>Your cloud comparison history is active.</span>
+          }
+        </div>
+        <button type="button" class="history-close-btn" (click)="showHistory.set(false)">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+    }
+
+    <!-- SIDE-BY-SIDE CONTENT 1 & CONTENT 2 EDITORS (INLINE DIFF HIGHLIGHTING) -->
+    <div #splitContainer class="editors-split-host">
+      @if (fullscreenEditor() !== 'right') {
+        <div
+          class="editor-pane"
+          [style.flex-basis.%]="fullscreenEditor() === 'none' ? splitRatio() : 100"
+        >
+          <app-compare-code-editor
+            #leftEditor
+            title="Content 1"
+            [content]="activeDoc().content1"
+            [mode]="mode()"
+            [documentId]="activeDoc().id"
+            [lineDiffKinds]="diffResult().leftLineKinds"
+            [activeDiffLine]="activeAnchor()?.leftLine ?? null"
+            [jsonError]="diffResult().leftJsonError"
+            [isEditorFullscreen]="fullscreenEditor() === 'left'"
+            (contentChange)="onContentChange('content1', $event)"
+            (toggleFullscreen)="toggleEditorFullscreen('left')"
+            (beautifyRequested)="beautifySide('content1')"
+            (importRequested)="triggerImportFor('content1')"
+            (exportRequested)="exportSide('content1')"
+            (copyRequested)="copySide('content1')"
+            (clearRequested)="clearSide('content1')"
+            (scrollTopChange)="onLeftScroll($event)"
+          />
+        </div>
+      }
+
+      @if (fullscreenEditor() === 'none') {
+        <div
+          class="split-resizer"
+          [class.active]="isResizingSplit()"
+          role="separator"
+          aria-orientation="vertical"
+          title="Drag to resize • Double-click to reset"
+          (mousedown)="startSplitResize($event)"
+          (dblclick)="resetSplitRatio()"
+        >
+          <span class="resizer-grip"></span>
+        </div>
+      }
+
+      @if (fullscreenEditor() !== 'left') {
+        <div class="editor-pane right-pane">
+          <app-compare-code-editor
+            #rightEditor
+            title="Content 2"
+            [content]="activeDoc().content2"
+            [mode]="mode()"
+            [documentId]="activeDoc().id"
+            [lineDiffKinds]="diffResult().rightLineKinds"
+            [activeDiffLine]="activeAnchor()?.rightLine ?? null"
+            [jsonError]="diffResult().rightJsonError"
+            [isEditorFullscreen]="fullscreenEditor() === 'right'"
+            (contentChange)="onContentChange('content2', $event)"
+            (toggleFullscreen)="toggleEditorFullscreen('right')"
+            (beautifyRequested)="beautifySide('content2')"
+            (importRequested)="triggerImportFor('content2')"
+            (exportRequested)="exportSide('content2')"
+            (copyRequested)="copySide('content2')"
+            (clearRequested)="clearSide('content2')"
+            (scrollTopChange)="onRightScroll($event)"
+          />
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- IMPORT TARGET MODAL -->
+  @if (showImportModal()) {
+    <div class="modal-backdrop" (click)="showImportModal.set(false)">
+      <div class="action-modal" (click)="$event.stopPropagation()">
+        <h3>Import from File</h3>
+        <p>Choose which editor panel should receive the imported {{ mode() === 'json' ? 'JSON' : 'Text' }} file:</p>
+        <div class="modal-choice-grid">
+          <button type="button" class="choice-card" (click)="triggerImportFor('content1')">
+            <i class="pi pi-file-import"></i>
+            <strong>Import into Content 1</strong>
+            <span>Replaces left editor content</span>
+          </button>
+          <button type="button" class="choice-card" (click)="triggerImportFor('content2')">
+            <i class="pi pi-file-import"></i>
+            <strong>Import into Content 2</strong>
+            <span>Replaces right editor content</span>
+          </button>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="modal-btn secondary" (click)="showImportModal.set(false)">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- EXPORT TARGET MODAL -->
+  @if (showExportModal()) {
+    <div class="modal-backdrop" (click)="showExportModal.set(false)">
+      <div class="action-modal" (click)="$event.stopPropagation()">
+        <h3>Export to File</h3>
+        <p>Export in .{{ mode() === 'json' ? 'json' : 'txt' }} format:</p>
+        <div class="modal-choice-grid three-col">
+          <button type="button" class="choice-card" (click)="exportSide('content1')">
+            <i class="pi pi-download"></i>
+            <strong>Content 1</strong>
+          </button>
+          <button type="button" class="choice-card" (click)="exportSide('content2')">
+            <i class="pi pi-download"></i>
+            <strong>Content 2</strong>
+          </button>
+          <button type="button" class="choice-card" (click)="exportSide('both')">
+            <i class="pi pi-copy"></i>
+            <strong>Export Both</strong>
+          </button>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="modal-btn secondary" (click)="showExportModal.set(false)">
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- AI PROPOSAL REVIEW MODAL -->
+  @if (activeProposal(); as proposal) {
+    <div class="modal-backdrop" (click)="closeProposalReview()">
+      <div class="proposal-modal" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div>
+            <span class="modal-ai-badge"><i class="pi pi-sparkles"></i> AI Proposed Update</span>
+            <h3>Review before applying</h3>
+          </div>
+          <button type="button" class="modal-close-btn" (click)="closeProposalReview()">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+
+        <p class="proposal-summary">{{ proposal.summary }}</p>
+
+        @if (proposal.content1 !== undefined) {
+          <div class="proposal-section-label">Updated Content 1</div>
+          <pre class="proposal-code-box">{{ proposal.content1 }}</pre>
+        }
+        @if (proposal.content2 !== undefined) {
+          <div class="proposal-section-label">Updated Content 2</div>
+          <pre class="proposal-code-box">{{ proposal.content2 }}</pre>
+        }
+
+        <div class="modal-footer">
+          <button type="button" class="modal-btn secondary" (click)="rejectAiProposal(proposal)">
+            Reject
+          </button>
+          <button type="button" class="modal-btn primary" (click)="applyAiProposal(proposal)">
+            <i class="pi pi-check"></i> Apply Changes
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- CONFIRMATION MODAL -->
+  @if (confirmDialog(); as dialog) {
+    <div class="modal-backdrop" (click)="closeConfirmDialog()">
+      <div class="action-modal" (click)="$event.stopPropagation()">
+        <h3>{{ dialog.title }}</h3>
+        <p>{{ dialog.message }}</p>
+        <div class="modal-footer">
+          <button type="button" class="modal-btn secondary" (click)="closeConfirmDialog()">
+            Cancel
+          </button>
+          <button
+            type="button"
+            class="modal-btn"
+            [class.danger]="dialog.variant === 'danger'"
+            [class.primary]="dialog.variant === 'primary'"
+            (click)="dialog.onConfirm()"
+          >
+            {{ dialog.confirmLabel }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
