@@ -966,9 +966,9 @@
   flex-direction: column;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #2b2459;
-  background: linear-gradient(160deg, #061024 0%, #0d1638 52%, #1d1446 100%);
-  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
+  border: 1px solid #e5e7f3;
+  background: #ffffff;
+  box-shadow: 0 2px 12px rgba(79, 70, 229, 0.06);
 }
 
 .preview-iframe {
@@ -977,7 +977,7 @@
   flex: 1;
   border: none;
   display: block;
-  background: transparent;
+  background: #ffffff;
 }
 
 .floating-exit-full-btn {
