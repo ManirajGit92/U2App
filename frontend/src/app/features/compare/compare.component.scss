@@ -210,15 +210,33 @@
   align-items: center;
   justify-content: space-between;
   width: 100%;
-  padding: 0;
-  border: none;
-  background: transparent;
+  padding: 6px 9px;
+  border: 1px solid #7f1d1d;
+  border-left: 3px solid #fca5a5;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #7f1d1d 0%, #991b1b 100%);
   cursor: pointer;
-  color: #1e1b4b;
+  color: #ffffff;
+  transition: background 0.15s ease, border-color 0.15s ease;
 
+  &:hover {
+    background: linear-gradient(90deg, #991b1b 0%, #b91c1c 100%);
+    border-color: #991b1b;
+  }
+
+  .section-heading {
+    color: #ffffff;
+  }
+
+  .section-icon,
   > i {
     font-size: 11px;
-    color: #64748b;
+    color: #fecaca;
+  }
+
+  .info-badge {
+    border-color: rgba(255, 255, 255, 0.55);
+    color: #ffffff;
   }
 }
 
