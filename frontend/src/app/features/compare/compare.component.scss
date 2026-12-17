@@ -211,17 +211,17 @@
   justify-content: space-between;
   width: 100%;
   padding: 6px 9px;
-  border: 1px solid #7f1d1d;
-  border-left: 3px solid #fca5a5;
+  border: 1px solid #5b21b6;
+  border-left: 3px solid #c4b5fd;
   border-radius: 7px;
-  background: linear-gradient(90deg, #7f1d1d 0%, #991b1b 100%);
+  background: linear-gradient(90deg, #5b21b6 0%, #7c3aed 100%);
   cursor: pointer;
   color: #ffffff;
   transition: background 0.15s ease, border-color 0.15s ease;
 
   &:hover {
-    background: linear-gradient(90deg, #991b1b 0%, #b91c1c 100%);
-    border-color: #991b1b;
+    background: linear-gradient(90deg, #6d28d9 0%, #8b5cf6 100%);
+    border-color: #6d28d9;
   }
 
   .section-heading {
@@ -231,7 +231,7 @@
   .section-icon,
   > i {
     font-size: 11px;
-    color: #fecaca;
+    color: #ede9fe;
   }
 
   .info-badge {
