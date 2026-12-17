@@ -5,11 +5,19 @@ import { DashboardComponent } from './dashboard/dashboard.component';
 import { TestCasesComponent } from './test-cases/test-cases.component';
 import { ExecutionComponent } from './execution/execution.component';
 import { BugsComponent } from './bugs/bugs.component';
+import { UnitTestAiAssistantComponent } from './ai-assistant/unit-test-ai-assistant.component';
 
 @Component({
   selector: 'app-unit-test-tracker',
   standalone: true,
-  imports: [CommonModule, DashboardComponent, TestCasesComponent, ExecutionComponent, BugsComponent],
+  imports: [
+    CommonModule,
+    DashboardComponent,
+    TestCasesComponent,
+    ExecutionComponent,
+    BugsComponent,
+    UnitTestAiAssistantComponent,
+  ],
   template: `
     <div class="app-layout" [class.sidebar-hidden]="!isSidebarVisible">
       <!-- Sidebar Navigation -->
@@ -35,6 +43,10 @@ import { BugsComponent } from './bugs/bugs.component';
           <button [class.active]="activeTab === 'bugs'" (click)="activeTab = 'bugs'" [title]="'Bugs'">
             <span class="btn-icon">🐜</span>
             <span class="btn-text" *ngIf="isSidebarVisible">Bugs</span>
+          </button>
+          <button [class.active]="activeTab === 'ai-assistant'" (click)="activeTab = 'ai-assistant'" [title]="'AI Assistant (PRD to Test Cases)'">
+            <span class="btn-icon">🤖</span>
+            <span class="btn-text" *ngIf="isSidebarVisible">AI Assistant</span>
           </button>
         </nav>
       </aside>
@@ -63,11 +75,18 @@ import { BugsComponent } from './bugs/bugs.component';
         </header>
 
         <!-- View Container -->
-        <div class="view-container glass-panel">
+        <div
+          class="view-container glass-panel"
+          [class.fixed-viewport]="activeTab === 'testcases' || activeTab === 'ai-assistant'"
+        >
           <app-dashboard *ngIf="activeTab === 'dashboard'"></app-dashboard>
           <app-test-cases *ngIf="activeTab === 'testcases'"></app-test-cases>
           <app-execution *ngIf="activeTab === 'execution'"></app-execution>
           <app-bugs *ngIf="activeTab === 'bugs'"></app-bugs>
+          <app-unit-test-ai-assistant
+            *ngIf="activeTab === 'ai-assistant'"
+            (openTestCasesTab)="activeTab = 'testcases'"
+          ></app-unit-test-ai-assistant>
         </div>
       </main>
     </div>
@@ -75,11 +94,18 @@ import { BugsComponent } from './bugs/bugs.component';
   styles: [`
     .app-layout {
       display: flex;
-      height: 100vh;
+      height: calc(100vh - 5rem);
       background: var(--bg-primary);
       font-family: var(--font-family);
       overflow: hidden;
+      box-sizing: border-box;
       transition: background var(--transition-normal);
+    }
+
+    @media (max-width: 768px) {
+      .app-layout {
+        height: calc(100vh - 6rem);
+      }
     }
 
     .glass-panel {
@@ -188,7 +214,8 @@ import { BugsComponent } from './bugs/bugs.component';
       flex: 1;
       display: flex;
       flex-direction: column;
-      height: 100vh;
+      height: 100%;
+      min-height: 0;
       overflow: hidden;
       transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     }
@@ -287,15 +314,22 @@ import { BugsComponent } from './bugs/bugs.component';
     /* ─── View Container ─── */
     .view-container {
       flex: 1;
+      min-height: 0;
       margin: 0.5rem;
       border-radius: 12px;
       overflow-y: auto;
       padding: 0.5rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-container.fixed-viewport {
+      overflow: hidden;
     }
   `]
 })
 export class UnitTestTrackerComponent {
-  activeTab: 'dashboard' | 'testcases' | 'execution' | 'bugs' = 'dashboard';
+  activeTab: 'dashboard' | 'testcases' | 'execution' | 'bugs' | 'ai-assistant' = 'dashboard';
   isLoading = false;
   isSidebarVisible = true;
   unitTestService = inject(UnitTestService);
@@ -310,6 +344,7 @@ export class UnitTestTrackerComponent {
       case 'testcases': return 'Test Cases Management';
       case 'execution': return 'Test Execution & Status';
       case 'bugs': return 'Bug Tracking';
+      case 'ai-assistant': return 'AI Assistant — PRD to Test Cases';
       default: return 'Unit Test Tracker';
     }
   }

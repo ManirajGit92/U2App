@@ -25,19 +25,13 @@ import { TestCase, UnitTestService } from '../unit-test.service';
             <option value="Medium">Medium</option>
             <option value="Low">Low</option>
           </select>
-
-          <div class="height-controls">
-            <button class="icon-btn" (click)="adjustHeight(-50)" title="Decrease Table Height">➖</button>
-            <span class="height-label">Height</span>
-            <button class="icon-btn" (click)="adjustHeight(50)" title="Increase Table Height">➕</button>
-          </div>
         </div>
 
         <button class="btn btn-primary" (click)="startAdd()">+ New Test Case</button>
       </div>
 
-      <!-- Table Section -->
-      <div class="table-card" [style.height.px]="tableHeight">
+      <!-- Table Section (fills full remaining viewport height; only table body scrolls) -->
+      <div class="table-card">
         <div class="table-responsive">
           <table class="modern-table">
             <thead>
@@ -140,11 +134,21 @@ import { TestCase, UnitTestService } from '../unit-test.service';
     </div>
   `,
   styles: [`
+    :host {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-height: 0;
+      height: 100%;
+    }
+
     .test-cases-container {
       display: flex;
       flex-direction: column;
-      gap: 1rem;
+      gap: 0.75rem;
       height: 100%;
+      min-height: 0;
+      overflow: hidden;
     }
 
     /* Toolbar */
@@ -159,6 +163,7 @@ import { TestCase, UnitTestService } from '../unit-test.service';
       border: 1px solid var(--border-color);
       flex-wrap: wrap;
       gap: 1rem;
+      flex-shrink: 0;
     }
     .search-filters {
       display: flex;
@@ -217,12 +222,13 @@ import { TestCase, UnitTestService } from '../unit-test.service';
       border: 1px solid var(--border-color);
       display: flex;
       flex-direction: column;
+      flex: 1;
+      min-height: 0;
       overflow: hidden;
-      min-height: 200px;
-      transition: height 0.3s ease;
     }
     .table-responsive {
       flex: 1;
+      min-height: 0;
       overflow: auto;
     }
     .modern-table {

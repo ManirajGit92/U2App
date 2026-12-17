@@ -1,10 +1,11 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
 import * as XLSX from 'xlsx';
 import { FirebaseAuthService } from '../../core/services/firebase-auth.service';
 import { FirebaseSyncService } from '../../core/services/firebase-sync.service';
 
 const APP_NAME = 'unit-test-tracker';
+const LOCAL_STORAGE_KEY = 'u2_unit_test_tracker_state_v1';
 
 export interface TestCase {
   id: string;
@@ -101,27 +102,59 @@ export class UnitTestService {
     tableHeight: 450,
   };
 
-  private stateSubject = new BehaviorSubject<UnitTestState>(this.initialState);
+  private stateSubject = new BehaviorSubject<UnitTestState>(this.loadFromLocalStorage());
   public state$: Observable<UnitTestState> = this.stateSubject.asObservable();
+  public readonly testCasesSignal = signal<TestCase[]>(this.stateSubject.value.testCases);
 
   constructor() {
     this.syncService.onAuthChange((uid) => {
       if (uid) {
         this.loadFromFirestore();
       } else {
-        this.resetState();
+        const local = this.loadFromLocalStorage();
+        this.stateSubject.next(local);
+        this.testCasesSignal.set(local.testCases);
       }
     });
   }
 
-  private resetState() {
-    this.stateSubject.next(this.initialState);
+  private loadFromLocalStorage(): UnitTestState {
+    if (typeof window === 'undefined') return this.initialState;
+    try {
+      const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<UnitTestState>;
+        if (parsed && Array.isArray(parsed.testCases)) {
+          return {
+            testCases: parsed.testCases,
+            executions: Array.isArray(parsed.executions) ? parsed.executions : [],
+            bugs: Array.isArray(parsed.bugs) ? parsed.bugs : [],
+            tableHeight: typeof parsed.tableHeight === 'number' ? parsed.tableHeight : 450,
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('UnitTestService: failed to load from localStorage', err);
+    }
+    return this.initialState;
+  }
+
+  private saveToLocalStorage(state: UnitTestState): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+    } catch (err) {
+      console.warn('UnitTestService: failed to save to localStorage', err);
+    }
   }
 
   // ─── CRUD OPERATIONS ──────────────────────────────────────────
 
   updateState(partial: Partial<UnitTestState>) {
-    this.stateSubject.next({ ...this.stateSubject.value, ...partial });
+    const nextState = { ...this.stateSubject.value, ...partial };
+    this.stateSubject.next(nextState);
+    this.testCasesSignal.set(nextState.testCases);
+    this.saveToLocalStorage(nextState);
     this.syncToFirestore();
   }
 
@@ -159,12 +192,15 @@ export class UnitTestService {
       const bugs = await this.syncService.pullFromFirestore<Bug>(APP_NAME, 'bugs');
 
       if (testCases.length > 0 || executions.length > 0 || bugs.length > 0) {
-        this.stateSubject.next({
+        const merged: UnitTestState = {
           ...this.stateSubject.value,
           testCases: testCases.length > 0 ? testCases : this.stateSubject.value.testCases,
           executions: executions.length > 0 ? executions : this.stateSubject.value.executions,
           bugs: bugs.length > 0 ? bugs : this.stateSubject.value.bugs,
-        });
+        };
+        this.stateSubject.next(merged);
+        this.testCasesSignal.set(merged.testCases);
+        this.saveToLocalStorage(merged);
       }
     } catch (e) {
       console.error('UnitTestService: failed to load from Firestore', e);
@@ -180,6 +216,10 @@ export class UnitTestService {
   }
 
   // --- Test Cases ---
+  getExistingTestCaseTitles(): string[] {
+    return this.stateSubject.value.testCases.map((t) => t.title);
+  }
+
   addTestCase(tc: TestCase) {
     const currentState = this.stateSubject.value;
     const testCases = [...currentState.testCases, tc];
@@ -195,6 +235,51 @@ export class UnitTestService {
       } as TestExecution,
     ];
     this.updateState({ testCases, executions });
+  }
+
+  /**
+   * Adds multiple AI-generated test cases in one atomic update with sequential TC-XXX IDs
+   * and matching Pending execution records.
+   */
+  addTestCasesBulk(items: Omit<TestCase, 'id'>[]): TestCase[] {
+    if (!items.length) return [];
+
+    const currentState = this.stateSubject.value;
+    let maxNum = 0;
+    for (const tc of currentState.testCases) {
+      const match = tc.id.match(/(\d+)$/);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (num > maxNum) maxNum = num;
+      }
+    }
+
+    const created: TestCase[] = items.map((item) => {
+      maxNum += 1;
+      return {
+        id: `TC-${String(maxNum).padStart(3, '0')}`,
+        module: item.module || 'General',
+        title: item.title,
+        steps: item.steps,
+        expectedResult: item.expectedResult,
+        priority: item.priority || 'Medium',
+      };
+    });
+
+    const newExecutions: TestExecution[] = created.map((tc) => ({
+      id: tc.id,
+      status: 'Pending',
+      testerName: '',
+      comments: '',
+      executionDate: '',
+    }));
+
+    this.updateState({
+      testCases: [...currentState.testCases, ...created],
+      executions: [...currentState.executions, ...newExecutions],
+    });
+
+    return created;
   }
 
   updateTestCase(tc: TestCase) {

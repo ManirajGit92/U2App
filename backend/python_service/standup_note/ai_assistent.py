@@ -82,6 +82,14 @@ try:
 except Exception as e:
     print(f"Warning: Could not mount girl_chat_service router: {e}")
 
+# Mount Unit Test Tracker AI endpoints
+try:
+    from unit_test_ai import unit_test_ai_service
+    app.include_router(unit_test_ai_service.router)
+    print("Unit Test Tracker AI endpoints mounted successfully (/api/unit-test-ai/*)")
+except Exception as e:
+    print(f"Warning: Could not mount unit_test_ai_service router: {e}")
+
 
 
 class MessageItem(BaseModel):
