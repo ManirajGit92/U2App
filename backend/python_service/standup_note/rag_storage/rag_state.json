@@ -1,7 +1,7 @@
 {
   "enabled": true,
   "agent_name": "dynamic-document-rag",
-  "agent_version": "1",
+  "agent_version": "2",
   "vector_store_id": "vs_ynWytq2CscZzob1CHw97cstg",
   "documents": [
     {
@@ -55,6 +55,22 @@
       "container_name": "u2tools-public",
       "blob_name": "Maniraj_Senior_Angular_Developer_Resume.pdf",
       "blob_url": "https://u2toolsdocuments.blob.core.windows.net/u2tools-public/Maniraj_Senior_Angular_Developer_Resume.pdf"
+    },
+    {
+      "id": "1ee28b48-d734-4581-9b34-49afae4c3c7e",
+      "name": "Product_Planning_Sheet_Tracker.pdf",
+      "size": 242562,
+      "pages": 49,
+      "extension": "pdf",
+      "uploaded_at": "Dec 17, 07:33 AM",
+      "status": "indexing_completed",
+      "error": null,
+      "file_id": "assistant-3SdRZZJP9HtW8t55xikoB9",
+      "access_type": "private",
+      "container_name": "u2tools-private",
+      "blob_name": "Product_Planning_Sheet_Tracker.pdf",
+      "blob_url": "https://u2toolsdocuments.blob.core.windows.net/u2tools-private/Product_Planning_Sheet_Tracker.pdf",
+      "storage_mode": "azure_blob"
     }
   ]
 }

@@ -437,19 +437,31 @@ export class AiDocumentAssistantService {
             this.documents.set(mapped);
             this.saveDocsToStorage();
           }
-          this.toast.show(
-            'Uploaded to Azure Storage',
-            `${fileList.length} document(s) stored in ${containerLabel} and queued for search indexing.`,
-            'success'
-          );
+          if (data.storage_mode === 'local_fallback') {
+            this.toast.show(
+              'Document Uploaded',
+              `${fileList.length} document(s) uploaded and queued for AI search indexing (using local storage fallback).`,
+              'info'
+            );
+          } else {
+            this.toast.show(
+              'Uploaded to Azure Storage',
+              `${fileList.length} document(s) stored in ${containerLabel} and queued for search indexing.`,
+              'success'
+            );
+          }
           this.startRagPolling();
           success = true;
           break;
         } else {
-          // Backend was reachable but returned an error (e.g. Azure Storage error)
+          // Backend was reachable but returned an error
           const errData = await res.json().catch(() => null);
           if (errData?.detail) {
             backendError = errData.detail;
+            break;
+          }
+          if (res.status >= 500) {
+            backendError = `Server returned HTTP ${res.status} (${res.statusText || 'Internal Server Error'}).`;
             break;
           }
         }

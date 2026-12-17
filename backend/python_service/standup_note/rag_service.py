@@ -13,7 +13,9 @@ import re
 import sys
 import uuid
 import zipfile
+import zlib
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Dict, Any
@@ -21,6 +23,13 @@ from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile, Response
 from pydantic import BaseModel
 from dotenv import load_dotenv
+
+try:
+    from openai import OpenAI
+    _OPENAI_AVAILABLE = True
+except ImportError:
+    OpenAI = None  # type: ignore
+    _OPENAI_AVAILABLE = False
 
 # Ensure backend/python_service/.venv site-packages is discoverable even if uvicorn
 # was launched from the workspace root .venv or global Python 3.12 interpreter.
@@ -71,6 +80,7 @@ for _env_candidate in [_python_service_dir / ".env", _current_dir / ".env"]:
 load_dotenv()
 
 _API_KEY = os.environ.get("API_KEY2", "") or os.environ.get("API_KEY", "")
+_LLM_ENDPOINT = os.environ.get("LLM_ENDPOINT2", "") or os.environ.get("LLM_ENDPOINT", "")
 _PROJECT_ENDPOINT_BASE = os.environ.get(
     "PROJECT_ENDPOINT2", "https://manifoundryresource3.services.ai.azure.com/"
 )
@@ -80,7 +90,7 @@ _PROJECT_ENDPOINT = (
     if "proj-default" not in _PROJECT_ENDPOINT_BASE
     else _PROJECT_ENDPOINT_BASE
 )
-_MODEL_NAME = os.environ.get("MODEL_NAME", "gpt-5.2")
+_MODEL_NAME = os.environ.get("MODEL_NAME", "") or os.environ.get("DEPLOYMENT_NAME", "gpt-5.2")
 
 _AGENT_NAME = "dynamic-document-rag"
 _VECTOR_STORE_NAME = "DynamicDocumentStore"
@@ -108,6 +118,7 @@ _storage_docs_dir = _storage_dir / "docs"
 _state_file = _storage_dir / "rag_state.json"
 
 _storage_dir.mkdir(parents=True, exist_ok=True)
+_storage_docs_dir.mkdir(parents=True, exist_ok=True)
 
 # ---------------------------------------------------------------------------
 # State Management & Persistence
@@ -242,23 +253,70 @@ def _extract_document_text(content: bytes, filename: str) -> str:
         return content.decode("utf-8", errors="ignore")
 
     if ext == "pdf":
+        # 1. Try pypdf / PyPDF2 if installed in the environment
+        for pdf_mod in ("pypdf", "PyPDF2"):
+            try:
+                mod = __import__(pdf_mod)
+                reader = mod.PdfReader(io.BytesIO(content))
+                pages_text = [page.extract_text() or "" for page in reader.pages]
+                joined = "\n".join(p.strip() for p in pages_text if p.strip())
+                if joined:
+                    return joined[:40000]
+            except Exception:
+                pass
+
+        # 2. Pure-Python PDF stream extractor (supports FlateDecode compressed streams)
         try:
-            # Extract plain text strings inside PDF streams
             stream_matches = re.findall(rb'stream[\r\n]+(.*?)[\r\n]+endstream', content, re.DOTALL)
-            for s in stream_matches:
-                text_matches = re.findall(rb'\((.*?)\)Tj', s)
-                for tm in text_matches:
+            for raw_stream in stream_matches:
+                streams_to_parse = [raw_stream]
+                try:
+                    streams_to_parse.insert(0, zlib.decompress(raw_stream))
+                except Exception:
                     try:
-                        text_chunks.append(tm.decode("latin-1", errors="ignore"))
+                        streams_to_parse.insert(0, zlib.decompress(raw_stream.strip()))
                     except Exception:
                         pass
+
+                for s in streams_to_parse:
+                    # Extract strings from (text)Tj and [(a) -10 (b)]TJ operators
+                    found_in_stream = []
+                    for tm in re.findall(rb'\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj', s):
+                        found_in_stream.append(tm.decode("latin-1", errors="ignore"))
+                    for arr in re.findall(rb'\[(.*?)\]\s*TJ', s, re.DOTALL):
+                        parts = [
+                            p.decode("latin-1", errors="ignore")
+                            for p in re.findall(rb'\(([^()\\]*(?:\\.[^()\\]*)*)\)', arr)
+                        ]
+                        if parts:
+                            found_in_stream.append("".join(parts))
+                    if found_in_stream:
+                        line = " ".join(found_in_stream)
+                        line = line.replace("\\(", "(").replace("\\)", ")").replace("\\\\", "\\")
+                        line = re.sub(r'\s+', ' ', line).strip()
+                        if len(line) > 3:
+                            text_chunks.append(line)
+                        break
+
             if text_chunks:
-                return "\n".join(text_chunks)
+                return "\n".join(text_chunks)[:40000]
         except Exception:
             pass
-        # Fallback to ascii/utf-8 clean extraction
-        cleaned = re.sub(rb'[^\x20-\x7E\n\r\t]', rb' ', content)
-        return cleaned.decode("latin-1", errors="ignore")[:25000]
+
+        # 3. Clean fallback: strip PDF structural syntax so raw tokens like /StructParent never leak
+        cleaned = re.sub(rb'[^\x20-\x7E\n\r\t]', rb' ', content).decode("latin-1", errors="ignore")
+        pdf_noise = re.compile(
+            r'(/StructParent|/Type\b|/Font\b|/Length\b|/Filter\b|/FlateDecode|/MediaBox|/Resources|'
+            r'/Catalog|/Pages\b|/Kids\b|/Parent\b|/Contents\b|/XObject|/ExtGState|'
+            r'\bendobj\b|\bobj\b|\bstream\b|\bendstream\b|\bxref\b|\btrailer\b|\bstartxref\b|<<|>>)',
+            re.IGNORECASE,
+        )
+        safe_lines = [
+            ln.strip()
+            for ln in cleaned.splitlines()
+            if len(ln.strip()) > 20 and not pdf_noise.search(ln)
+        ]
+        return "\n".join(safe_lines)[:25000]
 
     if ext == "docx":
         try:
@@ -303,6 +361,38 @@ def _get_media_type(filename: str) -> str:
     return types.get(ext, "application/octet-stream")
 
 
+def _find_vector_store_ids(data: Any) -> list[str]:
+    """Recursively extract vector_store_ids from an Azure AI Foundry agent definition."""
+    if isinstance(data, Mapping):
+        for key, value in data.items():
+            if key == "vector_store_ids" and isinstance(value, list):
+                return [str(v) for v in value if v]
+            found = _find_vector_store_ids(value)
+            if found:
+                return found
+    elif isinstance(data, (list, tuple)):
+        for item in data:
+            found = _find_vector_store_ids(item)
+            if found:
+                return found
+    return []
+
+
+def _get_api_key_openai_client() -> Optional[Any]:
+    """
+    Fallback OpenAI client using API_KEY/API_KEY2 + LLM_ENDPOINT/LLM_ENDPOINT2.
+    Works on cloud hosts (like Render) where DefaultAzureCredential / `az login`
+    is unavailable unless Service Principal env vars are configured.
+    """
+    if not _OPENAI_AVAILABLE:
+        return None
+    api_key = _API_KEY or os.environ.get("API_KEY2", "") or os.environ.get("API_KEY", "")
+    endpoint = _LLM_ENDPOINT or os.environ.get("LLM_ENDPOINT2", "") or os.environ.get("LLM_ENDPOINT", "")
+    if not api_key or not endpoint:
+        return None
+    return OpenAI(base_url=endpoint, api_key=api_key)
+
+
 def _get_clients():
     """Return (project, openai_client), creating them once and caching."""
     global _project_client, _openai_client
@@ -311,14 +401,59 @@ def _get_clients():
             "azure-ai-projects / azure-identity is not installed in the active Python environment. "
             "Start the server with: .\\.venv\\Scripts\\uvicorn standup_note.ai_assistent:app --host 0.0.0.0 --port 8000 --reload"
         )
-    if _project_client is None:
+    if _project_client is None or _openai_client is None:
         credential = DefaultAzureCredential()
-        _project_client = AIProjectClient(
+        project = AIProjectClient(
             endpoint=_PROJECT_ENDPOINT,
             credential=credential,
         )
-        _openai_client = _project_client.get_openai_client()
+        openai_client = project.get_openai_client()
+        _project_client = project
+        _openai_client = openai_client
     return _project_client, _openai_client
+
+
+def _discover_existing_vector_store_id(project: Any, openai_client: Any) -> Optional[str]:
+    """
+    Reuse the vector store already attached to the existing Foundry agent
+    ('dynamic-document-rag') or named 'DynamicDocumentStore' before creating a new one.
+    """
+    try:
+        existing_agent = next(
+            (item for item in project.agents.list() if getattr(item, "name", None) == _AGENT_NAME),
+            None,
+        )
+        if existing_agent:
+            versions = getattr(existing_agent, "versions", None) or {}
+            latest_info = versions.get("latest") if isinstance(versions, Mapping) else None
+            latest_version = latest_info.get("version") if isinstance(latest_info, Mapping) else None
+            if latest_version:
+                agent_version = project.agents.get_version(
+                    agent_name=_AGENT_NAME,
+                    agent_version=latest_version,
+                )
+                definition = (
+                    agent_version.get("definition", {})
+                    if isinstance(agent_version, Mapping)
+                    else getattr(agent_version, "definition", {})
+                )
+                vs_ids = _find_vector_store_ids(definition)
+                if vs_ids:
+                    _rag_state["agent_name"] = _AGENT_NAME
+                    _rag_state["agent_version"] = str(latest_version)
+                    return vs_ids[0]
+    except Exception as exc:
+        print(f"[RAG] Warning: Could not inspect existing agent '{_AGENT_NAME}': {exc}")
+
+    try:
+        stores = openai_client.vector_stores.list()
+        for store in getattr(stores, "data", stores) or []:
+            if getattr(store, "name", None) == _VECTOR_STORE_NAME:
+                return store.id
+    except Exception as exc:
+        print(f"[RAG] Warning: Could not list existing vector stores: {exc}")
+
+    return None
 
 
 def _get_blob_service_client() -> Any:
@@ -358,7 +493,14 @@ def _upload_to_azure_blob(
 
     if not container_client.exists():
         if is_public:
-            container_client.create_container(public_access="blob")
+            try:
+                container_client.create_container(public_access="blob")
+            except Exception as pub_err:
+                print(
+                    f"[RAG] Warning: Public blob access not permitted on '{container_name}' ({pub_err}); "
+                    "creating container with private access instead."
+                )
+                container_client.create_container()
         else:
             container_client.create_container()
 
@@ -495,10 +637,16 @@ def _process_document(doc_id: str, file_bytes: bytes, filename: str):
             _update_doc(doc_id, status="indexing_completed", error=None)
             return
 
-        # 3. Ensure vector store exists
+        # 3. Ensure vector store exists (prefer reusing existing DynamicDocumentStore / agent store)
         if _rag_state["vector_store_id"] is None:
-            vs = openai_client.vector_stores.create(name=_VECTOR_STORE_NAME)
-            _rag_state["vector_store_id"] = vs.id
+            existing_vs_id = _discover_existing_vector_store_id(project, openai_client)
+            if existing_vs_id:
+                _rag_state["vector_store_id"] = existing_vs_id
+                print(f"[RAG] Reusing existing Foundry vector store: {existing_vs_id}")
+            else:
+                vs = openai_client.vector_stores.create(name=_VECTOR_STORE_NAME)
+                _rag_state["vector_store_id"] = vs.id
+                print(f"[RAG] Created new Foundry vector store: {vs.id}")
             _save_state_to_disk()
 
         vector_store_id = _rag_state["vector_store_id"]
@@ -769,12 +917,20 @@ async def upload_documents(
         # Automatically enable RAG when files are uploaded
         _rag_state["enabled"] = True
         normalized_access = "public" if (access_type or "").strip().lower() == "public" else "private"
+        _storage_docs_dir.mkdir(parents=True, exist_ok=True)
+        blob_warnings: list[str] = []
 
         for file in files:
             content = await file.read()
-            filename = file.filename or "unknown"
+            raw_filename = file.filename or "unknown"
+            # Sanitize filename to prevent path traversal
+            filename = Path(raw_filename).name or "unknown"
 
-            # Step 1: Upload document to Azure Blob Storage container
+            # Step 1: Upload document to Azure Blob Storage (best-effort; fall back to local storage
+            # so missing AZURE_STORAGE_CONNECTION_STRING or Azure Storage errors never cause HTTP 500)
+            container_name: Optional[str] = None
+            blob_url: Optional[str] = None
+            storage_mode = "azure_blob"
             try:
                 container_name, blob_url = await asyncio.to_thread(
                     _upload_to_azure_blob,
@@ -785,12 +941,12 @@ async def upload_documents(
                 )
                 print(f"[RAG] Uploaded '{filename}' to Azure container '{container_name}' ({normalized_access}) -> {blob_url}")
             except Exception as blob_err:
-                err_msg = f"Azure Blob Storage upload failed for '{filename}': {blob_err}"
-                if normalized_access == "public":
-                    err_msg += " (Check Azure anonymous blob access settings.)"
-                raise HTTPException(status_code=500, detail=err_msg)
+                storage_mode = "local_fallback"
+                warn_msg = f"Azure Blob Storage unavailable for '{filename}' (stored locally instead): {blob_err}"
+                print(f"[RAG] Warning: {warn_msg}")
+                blob_warnings.append(warn_msg)
 
-            # Create document record with Azure Blob metadata
+            # Create document record
             doc = _create_doc_record(
                 name=filename,
                 size=len(content),
@@ -800,9 +956,17 @@ async def upload_documents(
                 blob_name=filename,
                 blob_url=blob_url,
             )
+            doc["storage_mode"] = storage_mode
             doc["status"] = "indexing_pending"
             _rag_state["documents"].append(doc)
             _file_bytes_cache[doc["id"]] = (filename, content)
+
+            # Persist local copy so preview/download/extraction work even if Blob Storage is unavailable
+            try:
+                disk_path = _storage_docs_dir / f"{doc['id']}_{filename}"
+                await asyncio.to_thread(disk_path.write_bytes, content)
+            except Exception as disk_err:
+                print(f"[RAG] Warning: Failed to cache '{filename}' to local disk: {disk_err}")
 
             # Step 2: Queue search indexing in Azure AI Foundry
             background_tasks.add_task(
@@ -810,7 +974,14 @@ async def upload_documents(
             )
 
         _save_state_to_disk()
-        return {"documents": list(_rag_state["documents"]), "ready": _compute_ready()}
+        response_payload: dict[str, Any] = {
+            "documents": list(_rag_state["documents"]),
+            "ready": _compute_ready(),
+            "storage_mode": "local_fallback" if blob_warnings else "azure_blob",
+        }
+        if blob_warnings:
+            response_payload["warning"] = blob_warnings[0]
+        return response_payload
     except HTTPException:
         raise
     except Exception as exc:
@@ -1128,23 +1299,27 @@ async def rag_chat(req: RagChatRequest):
             _rag_state["enabled"] = True
             _save_state_to_disk()
 
-        # Check if Azure AI Foundry is available and agent is registered
-        if _rag_state.get("agent_name"):
-            try:
-                _, openai_client = _get_clients()
-                prompt_input = req.message
-                if req.selected_doc_name:
-                    prompt_input = f"Focus strictly on the document '{req.selected_doc_name}'. {req.message}"
+        prompt_input = req.message
+        if req.selected_doc_name:
+            prompt_input = f"Focus strictly on the document '{req.selected_doc_name}'. {req.message}"
 
-                response = openai_client.responses.create(
-                    input=prompt_input,
-                    extra_body={
-                        "agent_reference": {
-                            "name": _rag_state["agent_name"],
-                            "type": "agent_reference",
-                        }
-                    },
-                )
+        # Tier 1: Azure AI Foundry Agent (File Search on DynamicDocumentStore)
+        agent_name = _rag_state.get("agent_name") or _AGENT_NAME
+        if agent_name:
+            try:
+                def _call_foundry_agent():
+                    _, openai_client = _get_clients()
+                    return openai_client.responses.create(
+                        input=prompt_input,
+                        extra_body={
+                            "agent_reference": {
+                                "name": agent_name,
+                                "type": "agent_reference",
+                            }
+                        },
+                    )
+
+                response = await asyncio.to_thread(_call_foundry_agent)
 
                 output_text = getattr(response, "output_text", None)
                 if not output_text:
@@ -1176,9 +1351,66 @@ async def rag_chat(req: RagChatRequest):
                     sources=sources_found,
                 )
             except Exception as azure_err:
-                print(f"[RAG] Azure AI Foundry call error, falling back to local document engine: {azure_err}")
+                print(f"[RAG] Azure AI Foundry agent call error, trying API-key LLM fallback: {azure_err}")
 
-        # Fallback to local document QA engine
+        # Tier 2: API-key OpenAI/Foundry LLM fallback with extracted document context
+        api_client = _get_api_key_openai_client()
+        if api_client is not None:
+            try:
+                target_docs = _rag_state["documents"]
+                if req.selected_doc_name:
+                    filtered = [d for d in target_docs if d.get("name", "").lower() == req.selected_doc_name.lower()]
+                    if filtered:
+                        target_docs = filtered
+
+                context_parts = []
+                doc_sources: list[SourceReference] = []
+                for doc in target_docs[:5]:
+                    content, _ = _get_doc_bytes(doc["id"], doc["name"])
+                    if not content:
+                        continue
+                    extracted = _extract_document_text(content, doc["name"]).strip()
+                    if extracted:
+                        context_parts.append(f"--- Document: {doc['name']} ---\n{extracted[:12000]}")
+                        doc_sources.append(SourceReference(document=doc["name"], page=1))
+
+                if context_parts:
+                    combined_context = "\n\n".join(context_parts)[:30000]
+                    llm_messages = [
+                        {"role": "system", "content": _AGENT_INSTRUCTIONS},
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Here are the uploaded document contents:\n\n{combined_context}\n\n"
+                                f"Question: {prompt_input}"
+                            ),
+                        },
+                    ]
+                    llm_resp = await asyncio.to_thread(
+                        api_client.responses.create,
+                        model=_MODEL_NAME,
+                        input=llm_messages,
+                    )
+                    output_text = getattr(llm_resp, "output_text", None) or str(llm_resp)
+                    usage = getattr(llm_resp, "usage", None)
+                    prompt_tokens = getattr(usage, "prompt_tokens", None) or getattr(usage, "input_tokens", None) if usage else None
+                    completion_tokens = getattr(usage, "completion_tokens", None) or getattr(usage, "output_tokens", None) if usage else None
+                    total_tokens = getattr(usage, "total_tokens", None) if usage else None
+                    if completion_tokens is None:
+                        completion_tokens = max(1, len(output_text) // 4)
+                    return RagChatResponse(
+                        status="success",
+                        response=output_text,
+                        used_cloud_agent=True,
+                        output_tokens=completion_tokens,
+                        prompt_tokens=prompt_tokens,
+                        total_tokens=total_tokens,
+                        sources=doc_sources,
+                    )
+            except Exception as llm_err:
+                print(f"[RAG] API-key LLM fallback error, falling back to local document engine: {llm_err}")
+
+        # Tier 3: Local document QA engine (offline fallback)
         ans, sources_raw, tokens = _local_document_qa(req.message, req.selected_doc_name)
         sources = [SourceReference(document=s["document"], page=s.get("page"), snippet=s.get("snippet")) for s in sources_raw]
 

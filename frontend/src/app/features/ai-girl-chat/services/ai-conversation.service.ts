@@ -108,9 +108,13 @@ export class AIConversationService {
   }
 
   private getEndpoints(): string[] {
+    const base = (environment.pythonApiBaseUrl || '').replace(/\/+$/, '');
+    if (environment.production && base) {
+      return [`${base}/api/girl-chat/respond`];
+    }
     const list = ['/api/girl-chat/respond'];
-    if (environment.pythonApiBaseUrl) {
-      list.push(`${environment.pythonApiBaseUrl.replace(/\/$/, '')}/api/girl-chat/respond`);
+    if (base) {
+      list.push(`${base}/api/girl-chat/respond`);
     }
     return list;
   }

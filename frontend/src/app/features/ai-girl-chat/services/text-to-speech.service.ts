@@ -471,9 +471,13 @@ export class TextToSpeechService {
   }
 
   private getTtsEndpoints(): string[] {
+    const base = (environment.pythonApiBaseUrl || '').replace(/\/+$/, '');
+    if (environment.production && base) {
+      return [`${base}/api/voice/tts`];
+    }
     const list = ['/api/voice/tts'];
-    if (environment.pythonApiBaseUrl) {
-      list.push(`${environment.pythonApiBaseUrl.replace(/\/$/, '')}/api/voice/tts`);
+    if (base) {
+      list.push(`${base}/api/voice/tts`);
     }
     return list;
   }
