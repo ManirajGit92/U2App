@@ -120,6 +120,11 @@ import { RouterLink } from '@angular/router';
                 <span class="menu-label">{{ isFullscreen() ? 'Exit Full Screen' : 'Full Screen' }}</span>
               </button>
 
+              <button type="button" class="menu-item" (click)="toggleImageFullSize()">
+                <span class="menu-icon">🖼️</span>
+                <span class="menu-label">Image Fit: {{ docService.isImageFullSize() ? 'Full Screen' : 'Default' }}</span>
+              </button>
+
               <button type="button" class="menu-item" (click)="forceSync()">
                 <span [class]="'sync-dot inline-dot ' + docService.syncStatus()"></span>
                 <span class="menu-label">Sync: {{ getSyncText() }}</span>
@@ -611,6 +616,10 @@ export class DocHeaderComponent implements OnInit, OnDestroy {
 
   toggleTheme() {
     this.docService.toggleDarkMode();
+  }
+
+  toggleImageFullSize() {
+    this.docService.toggleImageFullSize();
   }
 
   async toggleFullScreen() {

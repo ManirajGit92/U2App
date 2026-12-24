@@ -10,7 +10,7 @@ import mermaid from 'mermaid';
   standalone: true,
   imports: [CommonModule, FormsModule],
   template: `
-    <div class="content-wrapper" #contentWrapper>
+    <div class="content-wrapper" [class.full-image-mode]="docService.isImageFullSize()" #contentWrapper>
       @if (currentPage()) {
         @for (section of currentPage().sections; track section.id) {
           <section [id]="section.uniqueId || section.id" class="doc-section">
@@ -38,17 +38,26 @@ import mermaid from 'mermaid';
 
               <!-- Image Carousel Widget -->
               @if (section.carouselImage && getImages(section.carouselImage).length > 0) {
-                <div class="carousel-container" 
+                <div
+                  class="carousel-container"
+                  [class.full-size]="docService.isImageFullSize() || section.imageSize === 'full'"
                   (touchstart)="handleTouchStart($event)" 
                   (touchend)="handleTouchEnd($event, section.id, getImages(section.carouselImage).length)">
-                  <div class="carousel-track">
+                  <div class="carousel-track" (click)="openLightbox(getImages(section.carouselImage)[getSlideIndex(section.id)])">
                     <img 
                       loading="lazy"
                       [src]="getImages(section.carouselImage)[getSlideIndex(section.id)]" 
                       alt="Carousel content"
                       class="carousel-img"
-                      (click)="openLightbox(getImages(section.carouselImage)[getSlideIndex(section.id)])"
                     >
+                    <div class="image-zoom-lens" title="Click to open full screen &amp; zoom">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        <line x1="11" y1="8" x2="11" y2="14"></line>
+                        <line x1="8" y1="11" x2="14" y2="11"></line>
+                      </svg>
+                    </div>
                   </div>
                   <div class="carousel-controls">
                     <button class="nav-arrow" (click)="prevSlide(section.id, getImages(section.carouselImage).length)">◀</button>
@@ -134,11 +143,50 @@ import mermaid from 'mermaid';
       }
     </div>
 
-    <!-- Lightbox Fullscreen Image Preview -->
+    <!-- Lightbox Fullscreen Image Preview with 3-Level Zoom -->
     <div class="lightbox-overlay" *ngIf="lightboxImg" (click)="closeLightbox()">
-      <div class="lightbox-body" (click)="$event.stopPropagation()">
-        <img [src]="lightboxImg" alt="Lightbox Image" class="lightbox-img">
-        <button class="lightbox-close" (click)="closeLightbox()">✕</button>
+      <div class="lightbox-toolbar" (click)="$event.stopPropagation()">
+        <span class="zoom-level-badge">{{ getZoomLabel() }}</span>
+        <button
+          type="button"
+          class="lightbox-tool-btn"
+          (click)="cycleLightboxZoom($event)"
+          [title]="lightboxZoomLevel >= 3 ? 'Zoom Out (Reset)' : 'Zoom In'"
+        >
+          @if (lightboxZoomLevel >= 3) {
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              <line x1="8" y1="11" x2="14" y2="11"></line>
+            </svg>
+            <span>Zoom Out</span>
+          } @else {
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              <line x1="11" y1="8" x2="11" y2="14"></line>
+              <line x1="8" y1="11" x2="14" y2="11"></line>
+            </svg>
+            <span>Zoom In</span>
+          }
+        </button>
+        <button type="button" class="lightbox-close" (click)="closeLightbox()" title="Close">✕</button>
+      </div>
+
+      <div
+        class="lightbox-scroll-stage"
+        [class.is-zoomed]="lightboxZoomLevel > 0"
+        (click)="$event.stopPropagation()"
+      >
+        <img
+          [src]="lightboxImg"
+          alt="Lightbox Image"
+          class="lightbox-img"
+          [class.zoom-fit]="lightboxZoomLevel === 0"
+          [class.zoom-out-cursor]="lightboxZoomLevel >= 3"
+          [style.width]="lightboxZoomLevel > 0 ? (getLightboxScalePercent() + '%') : null"
+          (click)="cycleLightboxZoom($event)"
+        >
       </div>
     </div>
   `,
@@ -146,10 +194,14 @@ import mermaid from 'mermaid';
     .content-wrapper {
       max-width: 100%;
       margin: 0 auto;
-      padding: 0px 48px 32px;
+      padding: 12px 48px 32px;
       display: flex;
       flex-direction: column;
       gap: 64px;
+    }
+
+    .content-wrapper.full-image-mode {
+      padding: 12px 16px 32px;
     }
 
     @media (max-width: 1024px) {
@@ -166,7 +218,7 @@ import mermaid from 'mermaid';
     }
 
     .doc-section {
-      scroll-margin-top: 80px;
+      scroll-margin-top: 12px;
       animation: fadeInUp 0.5s ease-out both;
     }
 
@@ -249,12 +301,37 @@ import mermaid from 'mermaid';
       box-sizing: border-box;
     }
     .carousel-track {
+      position: relative;
       width: 100%;
       display: flex;
       justify-content: center;
       border-radius: 10px;
       overflow: hidden;
       background: #000;
+      cursor: zoom-in;
+    }
+    .image-zoom-lens {
+      position: absolute;
+      right: 14px;
+      bottom: 14px;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.78);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transform: scale(0.9);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    }
+    .carousel-track:hover .image-zoom-lens {
+      opacity: 1;
+      transform: scale(1);
     }
     .carousel-img {
       max-height: 650px;
@@ -266,6 +343,21 @@ import mermaid from 'mermaid';
     }
     .carousel-img:hover {
       transform: scale(1.01);
+    }
+    .carousel-container.full-size {
+      padding: 8px;
+      gap: 8px;
+      border-radius: 12px;
+    }
+    .carousel-container.full-size .carousel-track {
+      width: 100%;
+      background: transparent;
+    }
+    .carousel-container.full-size .carousel-img {
+      width: 100%;
+      height: auto;
+      max-height: calc(100vh - 210px);
+      object-fit: contain;
     }
     .carousel-controls {
       display: flex;
@@ -482,34 +574,97 @@ import mermaid from 'mermaid';
     .lightbox-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.9);
-      backdrop-filter: blur(4px);
+      width: 100vw;
+      height: 100vh;
+      background: rgba(2, 6, 23, 0.94);
+      backdrop-filter: blur(6px);
       z-index: 3000;
+      display: flex;
+      flex-direction: column;
+    }
+    .lightbox-toolbar {
+      position: fixed;
+      top: 16px;
+      right: 20px;
+      z-index: 3010;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 6px 10px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+    .zoom-level-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #cbd5e1;
+      padding: 0 6px;
+    }
+    .lightbox-tool-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(99, 102, 241, 0.25);
+      border: 1px solid rgba(99, 102, 241, 0.55);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .lightbox-tool-btn:hover {
+      background: rgba(99, 102, 241, 0.45);
+    }
+    .lightbox-close {
+      background: rgba(239, 68, 68, 0.85);
+      border: none;
+      color: #ffffff;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      font-size: 1rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .lightbox-scroll-stage {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: auto;
       display: flex;
       align-items: center;
       justify-content: center;
-      cursor: zoom-out;
+      padding: 12px;
+      box-sizing: border-box;
     }
-    .lightbox-body {
-      position: relative;
-      max-width: 90%;
-      max-height: 90%;
+    .lightbox-scroll-stage.is-zoomed {
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding: 24px;
     }
     .lightbox-img {
-      max-width: 100%;
-      max-height: 85vh;
-      border-radius: 8px;
-      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      display: block;
+      border-radius: 6px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+      cursor: zoom-in;
+      transition: width 0.2s ease;
     }
-    .lightbox-close {
-      position: absolute;
-      top: -40px;
-      right: 0;
-      background: transparent;
-      border: none;
-      color: white;
-      font-size: 2rem;
-      cursor: pointer;
+    .lightbox-img.zoom-fit {
+      width: 100%;
+      height: 100%;
+      max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 24px);
+      object-fit: contain;
+    }
+    .lightbox-img.zoom-out-cursor {
+      cursor: zoom-out;
     }
 
     @keyframes fadeInUp {
@@ -715,13 +870,44 @@ export class DocContentComponent implements AfterViewInit, OnDestroy {
     }
   }
 
-  // --- Lightbox image preview ---
+  // --- Lightbox image preview (3-level zoom) ---
+  lightboxZoomLevel = 0;
+
   openLightbox(url: string) {
     this.lightboxImg = url;
+    this.lightboxZoomLevel = 0;
   }
 
   closeLightbox() {
     this.lightboxImg = null;
+    this.lightboxZoomLevel = 0;
+  }
+
+  cycleLightboxZoom(event?: MouseEvent) {
+    event?.stopPropagation();
+    if (this.lightboxZoomLevel < 3) {
+      this.lightboxZoomLevel += 1;
+    } else {
+      this.lightboxZoomLevel = 0;
+    }
+  }
+
+  getLightboxScalePercent(): number {
+    switch (this.lightboxZoomLevel) {
+      case 1: return 150;
+      case 2: return 225;
+      case 3: return 300;
+      default: return 100;
+    }
+  }
+
+  getZoomLabel(): string {
+    switch (this.lightboxZoomLevel) {
+      case 1: return 'Zoom 1 (1.5×)';
+      case 2: return 'Zoom 2 (2.25×)';
+      case 3: return 'Zoom 3 (3× Max)';
+      default: return 'Full Window';
+    }
   }
 
   // --- Notes Variants ---

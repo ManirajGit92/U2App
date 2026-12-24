@@ -186,6 +186,13 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
                         <input type="text" [(ngModel)]="formSection.carouselImage" (ngModelChange)="markDirty()" placeholder="https://site.com/img1.jpg,https://site.com/img2.jpg">
                       </div>
                       <div class="field-wrap">
+                        <label>Image Section Size</label>
+                        <select [(ngModel)]="formSection.imageSize" (ngModelChange)="markDirty()">
+                          <option [ngValue]="undefined">Default (Standard Fit)</option>
+                          <option value="full">Full Width &amp; Height (Fit Screen)</option>
+                        </select>
+                      </div>
+                      <div class="field-wrap">
                         <label>Notes / Highlights Card</label>
                         <input type="text" [(ngModel)]="formSection.note" (ngModelChange)="markDirty()" placeholder="[Success] Great work!">
                       </div>
@@ -839,7 +846,10 @@ export class EasyDocumentsComponent {
       }
     }
     this.selectedSection = sec;
-    this.formSection = { ...sec };
+    this.formSection = {
+      ...sec,
+      imageSize: sec.imageSize || (this.docService.isImageFullSize() ? 'full' : undefined)
+    };
     this.isDirty = false;
     this.formTab = 'edit';
   }
@@ -852,6 +862,7 @@ export class EasyDocumentsComponent {
       subcategory: '',
       content: '',
       carouselImage: '',
+      imageSize: undefined,
       code: '',
       note: '',
       iframe: ''
@@ -873,6 +884,7 @@ export class EasyDocumentsComponent {
       subcategory: '',
       content: '',
       carouselImage: '',
+      imageSize: undefined,
       code: '',
       note: '',
       iframe: ''

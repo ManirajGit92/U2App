@@ -15,6 +15,7 @@ export interface DocSection {
   subcategory?: string;
   content: string;
   carouselImage?: string;
+  imageSize?: 'default' | 'full';
   code?: string;
   note?: string;
   iframe?: string;
@@ -129,6 +130,7 @@ export class EasyDocumentsService {
   currentPageIndex = signal<number>(0);
   currentLanguage = signal<'en' | 'ta'>('en');
   isDarkMode = signal<boolean>(false);
+  isImageFullSize = signal<boolean>(false);
   searchQuery = signal<string>('');
 
   filteredPages = signal<DocPage[]>([]);
@@ -246,6 +248,7 @@ export class EasyDocumentsService {
         if (parsed.currentPageIndex !== undefined) this.currentPageIndex.set(parsed.currentPageIndex);
         if (parsed.currentLanguage) this.currentLanguage.set(parsed.currentLanguage);
         if (parsed.isDarkMode !== undefined) this.isDarkMode.set(parsed.isDarkMode);
+        if (parsed.isImageFullSize !== undefined) this.isImageFullSize.set(parsed.isImageFullSize);
         return true;
       }
     } catch (e) {
@@ -261,7 +264,8 @@ export class EasyDocumentsService {
         pages: this.pages(),
         currentPageIndex: this.currentPageIndex(),
         currentLanguage: this.currentLanguage(),
-        isDarkMode: this.isDarkMode()
+        isDarkMode: this.isDarkMode(),
+        isImageFullSize: this.isImageFullSize()
       };
       localStorage.setItem('u2app.easyDocsState', JSON.stringify(state));
     } catch (e) {
@@ -842,6 +846,10 @@ export class EasyDocumentsService {
 
   toggleDarkMode() {
     this.isDarkMode.update(d => !d);
+  }
+
+  toggleImageFullSize() {
+    this.isImageFullSize.update(v => !v);
   }
 
   openAiAssistant() {
