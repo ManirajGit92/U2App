@@ -34,14 +34,37 @@ interface NavTree {
       [class.theme-jarvis]="themeService.isJarvis()"
       [class.mobile-open]="docService.isSidebarOpenMobile()">
       <div class="sidebar-header">
-        <span class="icon">📁</span>
-        <span class="title">{{ docService.t('Navigation') }}</span>
-        <button class="collapse-btn" (click)="isCollapsed = !isCollapsed">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <span class="icon" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">📁</span>
+        <span class="title" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">{{ docService.t('Navigation') }}</span>
+        <button
+          type="button"
+          class="collapse-btn"
+          (click)="toggleSidebarCollapse()"
+          [title]="isCollapsed ? 'Expand Navigation' : 'Collapse Navigation'"
+          [attr.aria-label]="isCollapsed ? 'Expand Navigation' : 'Collapse Navigation'"
+          [attr.aria-expanded]="!isCollapsed"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path *ngIf="!isCollapsed" d="M15 19l-7-7 7-7"/>
             <path *ngIf="isCollapsed" d="M9 5l7 7-7 7"/>
           </svg>
         </button>
+      </div>
+
+      <div class="sidebar-content collapsed-rail" *ngIf="isCollapsed && !docService.isSidebarOpenMobile()">
+        <div class="collapsed-categories" *ngIf="currentPage()">
+          <button
+            *ngFor="let cat of navTree.categories"
+            type="button"
+            class="collapsed-cat-btn"
+            [class.active]="isCategoryActive(cat)"
+            [title]="cat.name"
+            [attr.aria-label]="'Navigate to ' + cat.name"
+            (click)="navigateToCategory(cat)"
+          >
+            {{ getCategoryInitial(cat.name) }}
+          </button>
+        </div>
       </div>
 
       <div class="sidebar-content" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">
@@ -147,6 +170,9 @@ interface NavTree {
       transition: width 0.3s ease;
       background: var(--bg-surface);
       flex-shrink: 0;
+      overflow: hidden;
+      position: relative;
+      z-index: 2;
     }
 
     /* JARVIS Sidebar Styles */
@@ -284,6 +310,12 @@ interface NavTree {
       width: 60px;
     }
 
+    .doc-sidebar.collapsed .sidebar-header {
+      justify-content: center;
+      padding: 16px 8px;
+      gap: 0;
+    }
+
     .sidebar-header {
       padding: 16px;
       display: flex;
@@ -311,13 +343,76 @@ interface NavTree {
       border: none;
       cursor: pointer;
       padding: 4px;
-      border-radius: 4px;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border-radius: 6px;
       color: var(--text-secondary);
-      transition: background 0.2s;
+      transition: background 0.2s, color 0.2s;
     }
 
     .collapse-btn:hover {
-      background: var(--accent-surface);
+      background: var(--accent-surface, rgba(99, 102, 241, 0.1));
+      color: var(--text-primary);
+    }
+
+    .collapsed-rail {
+      padding: 12px 8px;
+    }
+
+    .collapsed-categories {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .collapsed-cat-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-card, rgba(99, 102, 241, 0.06));
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .collapsed-cat-btn:hover {
+      background: rgba(99, 102, 241, 0.14);
+      border-color: var(--accent-primary, #6366f1);
+      color: var(--accent-primary, #6366f1);
+      transform: translateY(-1px);
+    }
+
+    .collapsed-cat-btn.active {
+      background: var(--accent-primary, #6366f1);
+      border-color: var(--accent-primary, #6366f1);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+    }
+
+    .doc-sidebar.theme-jarvis .collapsed-cat-btn {
+      background: rgba(0, 210, 255, 0.08);
+      border-color: rgba(0, 210, 255, 0.35);
+      color: #c8eeff;
+    }
+
+    .doc-sidebar.theme-jarvis .collapsed-cat-btn:hover,
+    .doc-sidebar.theme-jarvis .collapsed-cat-btn.active {
+      background: rgba(0, 210, 255, 0.22);
+      border-color: #00d2ff;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(0, 210, 255, 0.45);
     }
 
     .sidebar-content {
@@ -548,6 +643,41 @@ export class DocSidebarComponent implements OnInit, OnDestroy {
     });
 
     return { rootSections, categories };
+  }
+
+  toggleSidebarCollapse() {
+    this.isCollapsed = !this.isCollapsed;
+  }
+
+  getCategoryInitial(name: string): string {
+    const trimmed = (name || '').trim();
+    return trimmed ? trimmed.charAt(0).toUpperCase() : '?';
+  }
+
+  getCategoryFirstSectionId(cat: CategoryGroup): string | null {
+    if (cat.sections.length > 0) {
+      return cat.sections[0].id;
+    }
+    for (const sub of cat.subcategories) {
+      if (sub.sections.length > 0) {
+        return sub.sections[0].id;
+      }
+    }
+    return null;
+  }
+
+  isCategoryActive(cat: CategoryGroup): boolean {
+    if (!this.activeSectionId) return false;
+    if (cat.sections.some(s => s.id === this.activeSectionId)) return true;
+    return cat.subcategories.some(sub => sub.sections.some(s => s.id === this.activeSectionId));
+  }
+
+  navigateToCategory(cat: CategoryGroup) {
+    this.expandedCategories[cat.name] = true;
+    const firstId = this.getCategoryFirstSectionId(cat);
+    if (firstId) {
+      this.scrollTo(firstId);
+    }
   }
 
   toggleCategory(name: string) {

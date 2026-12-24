@@ -146,6 +146,7 @@ export class EasyDocumentsService {
     'Export ⬇️': { en: 'Export ⬇️', ta: 'ஏற்றுமதி ⬇️' },
     'PDF': { en: 'PDF', ta: 'பிடிஎஃப்' },
     'Word': { en: 'Word', ta: 'வேர்ட்' },
+    'Excel': { en: 'Excel', ta: 'எக்செல்' },
     'Documentation': { en: 'Documentation', ta: 'ஆவணம்' },
     'Navigation': { en: 'Navigation', ta: 'வழிசெலுத்தல்' },
     'Welcome to Easy Documents': { en: 'Welcome to Easy Documents', ta: 'ஈஸி டாக்குமென்ட்ஸிற்கு வரவேற்கிறோம்' },
@@ -635,6 +636,106 @@ export class EasyDocumentsService {
     });
 
     doc.save(`${config?.title || 'Documentation'}.pdf`);
+  }
+
+  exportToExcel() {
+    const config = this.config();
+    const pages = this.pages();
+    const wb = utils.book_new();
+    const usedSheetNames = new Set<string>(['Configuration']);
+
+    const sanitizeSheetName = (rawName: string, index: number): string => {
+      const cleaned = (rawName || `Page ${index + 1}`)
+        .replace(/[:\\/?*\[\]]/g, ' ')
+        .trim()
+        .slice(0, 31) || `Page ${index + 1}`;
+      let candidate = cleaned;
+      let counter = 1;
+      while (usedSheetNames.has(candidate)) {
+        const suffix = `_${counter++}`;
+        candidate = `${cleaned.slice(0, 31 - suffix.length)}${suffix}`;
+      }
+      usedSheetNames.add(candidate);
+      return candidate;
+    };
+
+    const pageEntries = pages.map((page, index) => ({
+      page,
+      sheetName: sanitizeSheetName(page.name, index),
+    }));
+
+    const configRows = pageEntries.map(({ sheetName }) => ({
+      'Sheet purpose': config?.purpose || config?.title || 'Documentation',
+      'Author': config?.author || 'N/A',
+      'Version': config?.version || '1.0',
+      'Last Updated': config?.lastUpdated || new Date().toLocaleDateString(),
+      'Page Reference': sheetName,
+      'uniqueId': 'uniqueId',
+      'category': 'category',
+      'subcategory': 'subcategory',
+      'content': 'content',
+      'carouselImage': 'carouselImage',
+      'code': 'code',
+      'note': 'note',
+      'iframe': 'iframe',
+    }));
+
+    const configWS = utils.json_to_sheet(
+      configRows.length
+        ? configRows
+        : [
+            {
+              'Sheet purpose': config?.purpose || config?.title || 'Documentation',
+              'Author': config?.author || 'N/A',
+              'Version': config?.version || '1.0',
+              'Last Updated': config?.lastUpdated || new Date().toLocaleDateString(),
+              'Page Reference': '',
+              'uniqueId': 'uniqueId',
+              'category': 'category',
+              'subcategory': 'subcategory',
+              'content': 'content',
+              'carouselImage': 'carouselImage',
+              'code': 'code',
+              'note': 'note',
+              'iframe': 'iframe',
+            },
+          ]
+    );
+    utils.book_append_sheet(wb, configWS, 'Configuration');
+
+    pageEntries.forEach(({ page, sheetName }) => {
+      const rows = (page.sections || []).map((sec) => ({
+        uniqueId: sec.uniqueId || sec.id || '',
+        category: sec.category || sec.heading || '',
+        subcategory: sec.subcategory || sec.subheading || '',
+        content: sec.content || '',
+        carouselImage: sec.carouselImage || '',
+        code: sec.code || sec.codeBlock || '',
+        note: sec.note || sec.notes || '',
+        iframe: sec.iframe || sec.mediaUrl || '',
+      }));
+
+      const ws = utils.json_to_sheet(
+        rows.length
+          ? rows
+          : [
+              {
+                uniqueId: '',
+                category: '',
+                subcategory: '',
+                content: '',
+                carouselImage: '',
+                code: '',
+                note: '',
+                iframe: '',
+              },
+            ]
+      );
+      utils.book_append_sheet(wb, ws, sheetName);
+    });
+
+    const safeFileName = (config?.title || 'Documentation').replace(/[<>:"/\\|?*]/g, '_');
+    writeFile(wb, `${safeFileName}.xlsx`);
   }
 
   async exportToWord() {

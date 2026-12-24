@@ -63,6 +63,7 @@ import { RouterLink } from '@angular/router';
             <div class="dropdown-menu">
               <button (click)="exportPDF()">{{ docService.t('PDF') }}</button>
               <button (click)="exportWord()">{{ docService.t('Word') }}</button>
+              <button (click)="exportExcel()">{{ docService.t('Excel') }}</button>
             </div>
           }
         </div>
@@ -338,6 +339,11 @@ export class DocHeaderComponent {
   exportWord() {
     this.showExportDropdown = false;
     this.docService.exportToWord();
+  }
+
+  exportExcel() {
+    this.showExportDropdown = false;
+    this.docService.exportToExcel();
   }
 
   forceSync() {
