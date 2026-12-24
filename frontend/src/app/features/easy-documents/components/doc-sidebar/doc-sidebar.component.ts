@@ -36,6 +36,32 @@ interface NavTree {
       <div class="sidebar-header">
         <span class="icon" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">📁</span>
         <span class="title" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">{{ docService.t('Navigation') }}</span>
+        <div class="header-actions" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">
+          <button
+            type="button"
+            class="tree-action-btn"
+            (click)="expandAll()"
+            title="Expand All"
+            aria-label="Expand All Navigation"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 10l5 5 5-5"/>
+              <path d="M7 4l5 5 5-5"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="tree-action-btn"
+            (click)="collapseAll()"
+            title="Collapse All"
+            aria-label="Collapse All Navigation"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7 14l5-5 5 5"/>
+              <path d="M7 20l5-5 5 5"/>
+            </svg>
+          </button>
+        </div>
         <button
           type="button"
           class="collapse-btn"
@@ -355,6 +381,33 @@ interface NavTree {
       overflow: hidden;
     }
 
+    .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .tree-action-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      color: var(--text-secondary);
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .tree-action-btn:hover {
+      background: var(--accent-surface, rgba(99, 102, 241, 0.1));
+      color: var(--text-primary);
+    }
+
     .collapse-btn {
       background: transparent;
       border: none;
@@ -604,7 +657,34 @@ interface NavTree {
       .sidebar-backdrop {
         display: block;
       }
-      .collapse-btn {
+      .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .tree-action-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 4px;
+      width: 26px;
+      height: 26px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      color: var(--text-secondary);
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .tree-action-btn:hover {
+      background: var(--accent-surface, rgba(99, 102, 241, 0.1));
+      color: var(--text-primary);
+    }
+
+    .collapse-btn {
         display: none;
       }
     }
@@ -748,6 +828,21 @@ export class DocSidebarComponent implements OnInit, OnDestroy {
     if (firstId) {
       this.scrollTo(firstId);
     }
+  }
+
+  expandAll() {
+    const tree = this.navTree;
+    for (const cat of tree.categories) {
+      this.expandedCategories[cat.name] = true;
+      for (const sub of cat.subcategories) {
+        this.expandedSubcategories[`${cat.name}-${sub.name}`] = true;
+      }
+    }
+  }
+
+  collapseAll() {
+    this.expandedCategories = {};
+    this.expandedSubcategories = {};
   }
 
   toggleCategory(name: string) {

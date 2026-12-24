@@ -1,69 +1,129 @@
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
 import { EasyDocumentsService } from '../../easy-documents.service';
 import { RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-doc-header',
   standalone: true,
-  imports: [RouterLink],
+  imports: [CommonModule, RouterLink],
   template: `
     <header class="doc-header glass-card">
       <div class="header-left">
-        <button class="hamburger-btn" (click)="docService.toggleSidebarMobile()">
+        <button class="hamburger-btn" (click)="docService.toggleSidebarMobile()" aria-label="Toggle Menu">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M4 6h16M4 12h16M4 18h16"/>
           </svg>
         </button>
-        <a routerLink="/" class="back-link">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+        <a routerLink="/" class="back-link" title="Back to U2Tools">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M19 12H5m0 0l7-7m-7 7l7 7"/>
           </svg>
         </a>
         <h1 class="doc-title">{{ docService.config()?.title || docService.t('Documentation') }}</h1>
-        
-        <nav class="page-tabs desktop-only">
-          @for (page of docService.filteredPages(); track page.name; let i = $index) {
-            <button class="tab-btn" 
-              [class.active]="docService.currentPageIndex() === i"
-              (click)="docService.currentPageIndex.set(i)">
-              {{ page.name }}
+
+        <div class="page-tabs-wrapper desktop-only">
+          @if (showTabArrows()) {
+            <button
+              type="button"
+              class="tabs-nav-arrow"
+              [disabled]="!canScrollLeft()"
+              (click)="scrollTabs(-180)"
+              title="Scroll pages left"
+              aria-label="Scroll pages left"
+            >
+              ‹
             </button>
           }
-        </nav>
+
+          <nav class="page-tabs" #pageTabsNav (scroll)="updateTabsScrollState()">
+            @for (page of docService.filteredPages(); track page.name; let i = $index) {
+              <button
+                type="button"
+                class="tab-btn"
+                [class.active]="docService.currentPageIndex() === i"
+                (click)="docService.currentPageIndex.set(i)"
+              >
+                {{ page.name }}
+              </button>
+            }
+          </nav>
+
+          @if (showTabArrows()) {
+            <button
+              type="button"
+              class="tabs-nav-arrow"
+              [disabled]="!canScrollRight()"
+              (click)="scrollTabs(180)"
+              title="Scroll pages right"
+              aria-label="Scroll pages right"
+            >
+              ›
+            </button>
+          }
+        </div>
       </div>
 
       <div class="header-right">
-        <!-- Sync Status Badge -->
-        <div [class]="'sync-badge ' + docService.syncStatus()" (click)="forceSync()" title="Click to sync manually">
-          <span class="sync-dot"></span>
-          <span class="sync-text">{{ getSyncText() }}</span>
-        </div>
-
         <div class="search-container">
           <input type="text" [placeholder]="docService.t('Search...')" (input)="onSearch($event)">
           <span class="search-icon">🔍</span>
         </div>
 
-        <button class="icon-btn" (click)="docService.toggleLanguage()">
-          {{ docService.currentLanguage() === 'en' ? 'EN' : 'TA' }}
-        </button>
-
-        <button class="icon-btn" (click)="docService.toggleDarkMode()">
-          {{ docService.isDarkMode() ? '☀️' : '🌙' }}
-        </button>
-
-        <div class="export-dropdown">
-          <button class="btn btn-secondary btn-sm" (click)="triggerUpload()">
-            {{ docService.t('Upload 📤') }}
+        <div class="controls-dropdown" #controlsDropdown>
+          <button
+            type="button"
+            class="btn btn-secondary btn-sm controls-trigger"
+            (click)="toggleControlsMenu($event)"
+            [attr.aria-expanded]="showControlsDropdown"
+          >
+            <span>⚙️ Controls</span>
+            <span class="caret" [class.open]="showControlsDropdown">▾</span>
           </button>
-          <button class="btn btn-secondary btn-sm" (click)="showExportDropdown = !showExportDropdown">
-            {{ docService.t('Export ⬇️') }}
-          </button>
-          @if (showExportDropdown) {
-            <div class="dropdown-menu">
-              <button (click)="exportPDF()">{{ docService.t('PDF') }}</button>
-              <button (click)="exportWord()">{{ docService.t('Word') }}</button>
-              <button (click)="exportExcel()">{{ docService.t('Excel') }}</button>
+
+          @if (showControlsDropdown) {
+            <div class="dropdown-menu controls-menu">
+              <button type="button" class="menu-item" (click)="triggerUpload()">
+                <span class="menu-icon">📤</span>
+                <span class="menu-label">{{ docService.t('Upload 📤').replace(' 📤', '') }}</span>
+              </button>
+
+              <div class="menu-divider"></div>
+              <div class="menu-section-title">{{ docService.t('Export ⬇️').replace(' ⬇️', '') }}</div>
+              <button type="button" class="menu-item menu-sub-item" (click)="exportPDF()">
+                <span class="menu-icon">📕</span>
+                <span class="menu-label">{{ docService.t('PDF') }}</span>
+              </button>
+              <button type="button" class="menu-item menu-sub-item" (click)="exportWord()">
+                <span class="menu-icon">📘</span>
+                <span class="menu-label">{{ docService.t('Word') }}</span>
+              </button>
+              <button type="button" class="menu-item menu-sub-item" (click)="exportExcel()">
+                <span class="menu-icon">📗</span>
+                <span class="menu-label">{{ docService.t('Excel') }}</span>
+              </button>
+
+              <div class="menu-divider"></div>
+
+              <button type="button" class="menu-item" (click)="toggleLanguage()">
+                <span class="menu-icon">🌐</span>
+                <span class="menu-label">Language: {{ docService.currentLanguage() === 'en' ? 'EN' : 'TA' }}</span>
+              </button>
+
+              <button type="button" class="menu-item" (click)="toggleTheme()">
+                <span class="menu-icon">{{ docService.isDarkMode() ? '☀️' : '🌙' }}</span>
+                <span class="menu-label">{{ docService.isDarkMode() ? 'Light Theme' : 'Dark Theme' }}</span>
+              </button>
+
+              <button type="button" class="menu-item" (click)="toggleFullScreen()">
+                <span class="menu-icon">{{ isFullscreen() ? '🗗' : '⛶' }}</span>
+                <span class="menu-label">{{ isFullscreen() ? 'Exit Full Screen' : 'Full Screen' }}</span>
+              </button>
+
+              <button type="button" class="menu-item" (click)="forceSync()">
+                <span [class]="'sync-dot inline-dot ' + docService.syncStatus()"></span>
+                <span class="menu-label">Sync: {{ getSyncText() }}</span>
+              </button>
             </div>
           }
         </div>
@@ -90,12 +150,18 @@ import { RouterLink } from '@angular/router';
     .header-left {
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 14px;
+      flex: 1;
+      min-width: 0;
+      margin-right: 12px;
     }
 
     .back-link {
       color: var(--text-secondary);
       transition: color 0.2s;
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
     }
 
     .back-link:hover {
@@ -103,13 +169,14 @@ import { RouterLink } from '@angular/router';
     }
 
     .doc-title {
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 700;
       margin: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 200px;
+      max-width: 190px;
+      flex-shrink: 0;
     }
 
     .hamburger-btn {
@@ -119,11 +186,60 @@ import { RouterLink } from '@angular/router';
       color: var(--text-primary);
       cursor: pointer;
       padding: 8px;
+      flex-shrink: 0;
+    }
+
+    .page-tabs-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      min-width: 0;
     }
 
     .page-tabs {
       display: flex;
-      gap: 8px;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      scroll-behavior: smooth;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .page-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tabs-nav-arrow {
+      width: 26px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .tabs-nav-arrow:hover:not(:disabled) {
+      background: var(--accent-surface, rgba(99, 102, 241, 0.12));
+      color: var(--accent-primary, #6366f1);
+      border-color: var(--accent-primary, #6366f1);
+    }
+
+    .tabs-nav-arrow:disabled {
+      opacity: 0.35;
+      cursor: default;
     }
 
     .tab-btn {
@@ -135,6 +251,8 @@ import { RouterLink } from '@angular/router';
       color: var(--text-secondary);
       cursor: pointer;
       font-weight: 500;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.2s;
     }
 
@@ -146,7 +264,8 @@ import { RouterLink } from '@angular/router';
     .header-right {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
+      flex-shrink: 0;
     }
 
     /* Sync Status Badge */
@@ -242,8 +361,27 @@ import { RouterLink } from '@angular/router';
       background: var(--accent-surface);
     }
 
-    .export-dropdown {
+    .controls-dropdown {
       position: relative;
+    }
+
+    .controls-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+    }
+
+    .controls-trigger .caret {
+      font-size: 0.75rem;
+      transition: transform 0.2s;
+      display: inline-block;
+    }
+
+    .controls-trigger .caret.open {
+      transform: rotate(180deg);
     }
 
     .dropdown-menu {
@@ -251,30 +389,72 @@ import { RouterLink } from '@angular/router';
       top: 100%;
       right: 0;
       margin-top: 8px;
-      background: var(--bg-surface);
+      background: var(--bg-card, var(--bg-surface));
       border: 1px solid var(--border-color);
-      border-radius: 8px;
-      box-shadow: var(--shadow-xl);
+      border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
       padding: 8px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      min-width: 120px;
+      gap: 2px;
+      min-width: 210px;
+      z-index: 1200;
     }
 
-    .dropdown-menu button {
-      padding: 8px 12px;
-      border-radius: 6px;
+    .menu-section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      padding: 4px 10px 2px;
+    }
+
+    .menu-divider {
+      height: 1px;
+      background: var(--border-color);
+      margin: 4px 0;
+    }
+
+    .dropdown-menu .menu-item {
+      padding: 8px 10px;
+      border-radius: 8px;
       border: none;
       background: transparent;
       color: var(--text-primary);
       cursor: pointer;
       text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      transition: background 0.15s;
     }
 
-    .dropdown-menu button:hover {
-      background: var(--accent-surface);
+    .dropdown-menu .menu-sub-item {
+      padding-left: 18px;
     }
+
+    .dropdown-menu .menu-item:hover {
+      background: var(--accent-surface, rgba(99, 102, 241, 0.1));
+    }
+
+    .menu-icon {
+      width: 18px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .inline-dot {
+      margin: 0 5px;
+      flex-shrink: 0;
+    }
+
+    .inline-dot.synced { background: #10b981; }
+    .inline-dot.syncing { background: #3b82f6; }
+    .inline-dot.offline { background: #64748b; }
+    .inline-dot.failed { background: #ef4444; }
 
     @media (max-width: 1024px) {
       .desktop-only {
@@ -308,15 +488,94 @@ import { RouterLink } from '@angular/router';
     }
   `]
 })
-export class DocHeaderComponent {
+export class DocHeaderComponent implements OnInit, OnDestroy {
   docService = inject(EasyDocumentsService);
-  showExportDropdown = false;
+  showControlsDropdown = false;
+  isFullscreen = signal<boolean>(false);
+
+  showTabArrows = signal<boolean>(false);
+  canScrollLeft = signal<boolean>(false);
+  canScrollRight = signal<boolean>(false);
+
+  @ViewChild('pageTabsNav') pageTabsNav?: ElementRef<HTMLElement>;
+  @ViewChild('controlsDropdown') controlsDropdown?: ElementRef<HTMLElement>;
+
+  private resizeObserver?: ResizeObserver;
+
+  constructor() {
+    effect(() => {
+      // Re-evaluate tab overflow whenever filtered pages change
+      this.docService.filteredPages();
+      setTimeout(() => this.updateTabsScrollState(), 50);
+    });
+  }
+
+  ngOnInit() {
+    document.addEventListener('fullscreenchange', this.onFullscreenChange);
+    window.addEventListener('resize', this.onWindowResize);
+    setTimeout(() => {
+      const el = this.pageTabsNav?.nativeElement;
+      if (el && typeof ResizeObserver !== 'undefined') {
+        this.resizeObserver = new ResizeObserver(() => this.updateTabsScrollState());
+        this.resizeObserver.observe(el);
+      }
+      this.updateTabsScrollState();
+    }, 100);
+  }
+
+  ngOnDestroy() {
+    document.removeEventListener('fullscreenchange', this.onFullscreenChange);
+    window.removeEventListener('resize', this.onWindowResize);
+    this.resizeObserver?.disconnect();
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent) {
+    if (!this.showControlsDropdown) return;
+    const container = this.controlsDropdown?.nativeElement;
+    if (container && !container.contains(event.target as Node)) {
+      this.showControlsDropdown = false;
+    }
+  }
+
+  onFullscreenChange = () => {
+    this.isFullscreen.set(!!document.fullscreenElement);
+  };
+
+  onWindowResize = () => {
+    this.updateTabsScrollState();
+  };
+
+  toggleControlsMenu(event: MouseEvent) {
+    event.stopPropagation();
+    this.showControlsDropdown = !this.showControlsDropdown;
+  }
+
+  updateTabsScrollState() {
+    const el = this.pageTabsNav?.nativeElement;
+    if (!el) {
+      this.showTabArrows.set(false);
+      return;
+    }
+    const hasOverflow = el.scrollWidth > el.clientWidth + 2;
+    this.showTabArrows.set(hasOverflow);
+    this.canScrollLeft.set(el.scrollLeft > 2);
+    this.canScrollRight.set(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  }
+
+  scrollTabs(delta: number) {
+    const el = this.pageTabsNav?.nativeElement;
+    if (!el) return;
+    el.scrollBy({ left: delta, behavior: 'smooth' });
+    setTimeout(() => this.updateTabsScrollState(), 250);
+  }
 
   onSearch(event: any) {
     this.docService.setSearchQuery(event.target.value);
   }
 
   triggerUpload() {
+    this.showControlsDropdown = false;
     if (confirm('Upload a new Excel file? Current content will be replaced.')) {
       const input = document.createElement('input');
       input.type = 'file';
@@ -332,21 +591,43 @@ export class DocHeaderComponent {
   }
 
   exportPDF() {
-    this.showExportDropdown = false;
+    this.showControlsDropdown = false;
     this.docService.exportToPDF();
   }
 
   exportWord() {
-    this.showExportDropdown = false;
+    this.showControlsDropdown = false;
     this.docService.exportToWord();
   }
 
   exportExcel() {
-    this.showExportDropdown = false;
+    this.showControlsDropdown = false;
     this.docService.exportToExcel();
   }
 
+  toggleLanguage() {
+    this.docService.toggleLanguage();
+  }
+
+  toggleTheme() {
+    this.docService.toggleDarkMode();
+  }
+
+  async toggleFullScreen() {
+    this.showControlsDropdown = false;
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.error('Fullscreen toggle failed:', err);
+    }
+  }
+
   forceSync() {
+    this.showControlsDropdown = false;
     const uid = this.docService['authService'].user()?.uid;
     if (!uid) {
       alert('Please sign in to sync documentation to the cloud.');
