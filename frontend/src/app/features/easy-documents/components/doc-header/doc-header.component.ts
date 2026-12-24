@@ -20,7 +20,7 @@ import { RouterLink } from '@angular/router';
             <path d="M19 12H5m0 0l7-7m-7 7l7 7"/>
           </svg>
         </a>
-        <h1 class="doc-title">{{ docService.config()?.title || docService.t('Documentation') }}</h1>
+        <h1 class="doc-title">Easy Documents</h1>
 
         <div class="page-tabs-wrapper desktop-only">
           @if (showTabArrows()) {
@@ -260,6 +260,7 @@ import { RouterLink } from '@angular/router';
       font-size: 1.2rem;
       font-weight: 700;
       margin: 0;
+      color: var(--accent-primary, #6366f1);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;

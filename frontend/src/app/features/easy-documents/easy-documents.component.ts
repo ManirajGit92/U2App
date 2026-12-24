@@ -8,6 +8,7 @@ import { DocHeaderComponent } from './components/doc-header/doc-header.component
 import { DocSidebarComponent } from './components/doc-sidebar/doc-sidebar.component';
 import { DocContentComponent } from './components/doc-content/doc-content.component';
 import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-assistant.component';
+import { DocRichEditorComponent } from './components/doc-rich-editor/doc-rich-editor.component';
 
 @Component({
   selector: 'app-easy-documents',
@@ -18,7 +19,8 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
     DocHeaderComponent,
     DocSidebarComponent,
     DocContentComponent,
-    DocAiAssistantComponent
+    DocAiAssistantComponent,
+    DocRichEditorComponent
   ],
   template: `
     <div class="docs-container" 
@@ -174,8 +176,12 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
                     </div>
 
                     <div class="field-wrap">
-                      <label>Main Body Content (HTML supported)</label>
-                      <textarea [(ngModel)]="formSection.content" (ngModelChange)="markDirty()" rows="8" placeholder="Supports rich text: <b>, <i>, <ul>, etc."></textarea>
+                      <label>Main Body Content (Rich Text)</label>
+                      <app-doc-rich-editor
+                        [value]="formSection.content"
+                        (valueChange)="formSection.content = $event; markDirty()"
+                        placeholder="Write rich formatted content with headings, font styles, colors, lists, tables, and links..."
+                      ></app-doc-rich-editor>
                     </div>
 
                     <div class="field-wrap carousel-urls-wrap">

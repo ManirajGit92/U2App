@@ -289,6 +289,35 @@ import mermaid from 'mermaid';
       font-weight: 700;
     }
 
+    .rich-content blockquote {
+      border-left: 4px solid var(--accent-primary, #6366f1);
+      margin: 10px 0;
+      padding: 8px 14px;
+      background: rgba(99, 102, 241, 0.06);
+      border-radius: 0 8px 8px 0;
+    }
+
+    .rich-content table {
+      border-collapse: collapse;
+      width: 100%;
+      margin: 10px 0;
+    }
+
+    .rich-content th,
+    .rich-content td {
+      border: 1px solid var(--border-color);
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    .rich-content code {
+      background: rgba(148, 163, 184, 0.16);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.9em;
+    }
+
     /* Carousels */
     .carousel-container {
       background: rgba(148, 163, 184, 0.04);
