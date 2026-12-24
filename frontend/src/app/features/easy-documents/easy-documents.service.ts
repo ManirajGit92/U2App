@@ -133,6 +133,7 @@ export class EasyDocumentsService {
 
   filteredPages = signal<DocPage[]>([]);
   isSidebarOpenMobile = signal<boolean>(false);
+  showAiAssistant = signal<boolean>(false);
 
   // States
   isLoading = signal<boolean>(false);
@@ -155,6 +156,7 @@ export class EasyDocumentsService {
     'Copy': { en: 'Copy', ta: 'நகலெடு' },
     'Code copied to clipboard!': { en: 'Code copied to clipboard!', ta: 'குறியீடு நகலெடுக்கப்பட்டது!' },
     'Note:': { en: 'Note:', ta: 'குறிப்பு:' },
+    'AI Assistant': { en: 'AI Assistant', ta: 'AI உதவியாளர்' },
   };
 
   t(key: string): string {
@@ -840,5 +842,117 @@ export class EasyDocumentsService {
 
   toggleDarkMode() {
     this.isDarkMode.update(d => !d);
+  }
+
+  openAiAssistant() {
+    this.showAiAssistant.set(true);
+    this.isSidebarOpenMobile.set(false);
+  }
+
+  closeAiAssistant() {
+    this.showAiAssistant.set(false);
+  }
+
+  applyAiGeneratedContent(payload: {
+    pageName: string;
+    mode: 'new_page' | 'append_current' | 'replace_current';
+    sections: DocSection[];
+  }): { pageIndex: number; addedCount: number } {
+    const currentPages = [...this.pages()];
+    const activeIdx = this.currentPageIndex();
+
+    const normalizeSection = (raw: DocSection, existingIds: Set<string>, index: number): DocSection => {
+      const baseId = (raw.uniqueId || raw.id || `ai-sec-${index + 1}`)
+        .toString()
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || `ai-sec-${index + 1}`;
+      let uniqueId = baseId;
+      let counter = 1;
+      while (existingIds.has(uniqueId.toLowerCase())) {
+        uniqueId = `${baseId}-${counter++}`;
+      }
+      existingIds.add(uniqueId.toLowerCase());
+
+      const category = (raw.category || raw.heading || '').trim();
+      const subcategory = (raw.subcategory || raw.subheading || '').trim();
+      const code = raw.code || raw.codeBlock || '';
+      const note = raw.note || raw.notes || '';
+      const iframe = raw.iframe ? toEmbedUrl(raw.iframe) : (raw.mediaUrl ? toEmbedUrl(raw.mediaUrl) : '');
+      const carouselImage = raw.carouselImage || '';
+      const mermaid = raw.mermaid || '';
+      const content = raw.content || '';
+
+      return {
+        id: uniqueId,
+        uniqueId,
+        heading: category,
+        subheading: subcategory,
+        category,
+        subcategory,
+        content,
+        carouselImage: carouselImage || undefined,
+        code: code || undefined,
+        note: note || undefined,
+        iframe: iframe || undefined,
+        mermaid: mermaid || undefined,
+        codeBlock: code || undefined,
+        notes: note || undefined,
+        mediaUrl: iframe || undefined,
+      };
+    };
+
+    let targetIndex = activeIdx;
+    let addedCount = 0;
+
+    if (payload.mode === 'new_page' || currentPages.length === 0) {
+      const baseName = (payload.pageName || 'AI Generated Docs').trim() || 'AI Generated Docs';
+      let finalName = baseName;
+      let nameCounter = 2;
+      while (currentPages.some((p) => p.name.toLowerCase() === finalName.toLowerCase())) {
+        finalName = `${baseName} (${nameCounter++})`;
+      }
+      const existingIds = new Set<string>();
+      const normalizedSections = payload.sections.map((s, idx) => normalizeSection(s, existingIds, idx));
+      addedCount = normalizedSections.length;
+      currentPages.push({
+        name: finalName,
+        sections: normalizedSections,
+      });
+      targetIndex = currentPages.length - 1;
+    } else if (payload.mode === 'replace_current') {
+      const targetPage = currentPages[activeIdx] || currentPages[0];
+      const existingIds = new Set<string>();
+      const normalizedSections = payload.sections.map((s, idx) => normalizeSection(s, existingIds, idx));
+      addedCount = normalizedSections.length;
+      currentPages[activeIdx] = {
+        ...targetPage,
+        sections: normalizedSections,
+      };
+      targetIndex = activeIdx;
+    } else {
+      // append_current
+      const targetPage = currentPages[activeIdx] || currentPages[0];
+      const existingIds = new Set<string>(
+        (targetPage.sections || []).map((s) => (s.uniqueId || s.id || '').toLowerCase()).filter(Boolean)
+      );
+      const normalizedSections = payload.sections.map((s, idx) => normalizeSection(s, existingIds, idx));
+      addedCount = normalizedSections.length;
+      currentPages[activeIdx] = {
+        ...targetPage,
+        sections: [...(targetPage.sections || []), ...normalizedSections],
+      };
+      targetIndex = activeIdx;
+    }
+
+    this.pages.set(currentPages);
+    this.filteredPages.set(currentPages);
+    this.currentPageIndex.set(targetIndex);
+    this.searchQuery.set('');
+    this.saveLocalState();
+    this.syncToFirebase();
+
+    return { pageIndex: targetIndex, addedCount };
   }
 }

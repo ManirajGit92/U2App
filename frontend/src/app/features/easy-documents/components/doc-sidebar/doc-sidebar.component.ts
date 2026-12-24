@@ -155,6 +155,23 @@ interface NavTree {
           </div>
         </div>
       </div>
+
+      <!-- Bottom AI Assistant Trigger -->
+      <div class="sidebar-footer">
+        <button
+          type="button"
+          class="ai-assistant-btn"
+          [class.collapsed-ai-btn]="isCollapsed && !docService.isSidebarOpenMobile()"
+          (click)="docService.openAiAssistant()"
+          [title]="docService.t('AI Assistant')"
+          aria-label="Open Easy Documents AI Assistant"
+        >
+          <span class="ai-sparkle">✨</span>
+          <span class="ai-btn-label" *ngIf="!isCollapsed || docService.isSidebarOpenMobile()">
+            {{ docService.t('AI Assistant') }}
+          </span>
+        </button>
+      </div>
     </aside>
 
     <div class="sidebar-backdrop" *ngIf="docService.isSidebarOpenMobile()" (click)="docService.toggleSidebarMobile()"></div>
@@ -419,6 +436,59 @@ interface NavTree {
       flex: 1;
       overflow-y: auto;
       padding: 12px 0;
+    }
+
+    .sidebar-footer {
+      padding: 12px;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      flex-shrink: 0;
+    }
+
+    .doc-sidebar.collapsed .sidebar-footer {
+      padding: 10px 8px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .ai-assistant-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(99, 102, 241, 0.35);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+    .ai-assistant-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(99, 102, 241, 0.45);
+    }
+
+    .ai-assistant-btn.collapsed-ai-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border-radius: 10px;
+    }
+
+    .doc-sidebar.theme-jarvis .sidebar-footer {
+      background: rgba(0, 15, 35, 0.65);
+      border-top-color: rgba(0, 210, 255, 0.25);
+    }
+
+    .doc-sidebar.theme-jarvis .ai-assistant-btn {
+      background: linear-gradient(135deg, #00a8ff 0%, #0066ff 100%);
+      box-shadow: 0 0 16px rgba(0, 210, 255, 0.45);
     }
 
     .tree-view {

@@ -7,6 +7,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { DocHeaderComponent } from './components/doc-header/doc-header.component';
 import { DocSidebarComponent } from './components/doc-sidebar/doc-sidebar.component';
 import { DocContentComponent } from './components/doc-content/doc-content.component';
+import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-assistant.component';
 
 @Component({
   selector: 'app-easy-documents',
@@ -16,7 +17,8 @@ import { DocContentComponent } from './components/doc-content/doc-content.compon
     FormsModule,
     DocHeaderComponent,
     DocSidebarComponent,
-    DocContentComponent
+    DocContentComponent,
+    DocAiAssistantComponent
   ],
   template: `
     <div class="docs-container" 
@@ -89,6 +91,9 @@ import { DocContentComponent } from './components/doc-content/doc-content.compon
           </button>
         </ng-container>
       </ng-container>
+
+      <!-- Fullscreen AI Assistant Modal -->
+      <app-doc-ai-assistant *ngIf="docService.showAiAssistant()"></app-doc-ai-assistant>
 
       <!-- Content Management Modal -->
       <div class="editor-overlay" *ngIf="showEditorModal">
