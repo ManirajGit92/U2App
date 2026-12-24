@@ -99,49 +99,47 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
       <div class="editor-overlay" *ngIf="showEditorModal">
         <div class="editor-modal">
           <div class="editor-header">
-            <div>
-              <h3>✏️ Easy Content Editor</h3>
-              <p class="modal-sub">Create, edit, duplicate, or delete documentation sheets and rows</p>
-            </div>
+            <h3>✏️ Easy Content Editor</h3>
             <button class="close-btn" (click)="confirmClose()">✕</button>
           </div>
 
           <div class="editor-body">
-            <!-- Sheet Manager Row -->
-            <div class="editor-section-card">
-              <h4>Tabs / Pages Settings</h4>
-              <div class="sheet-actions-row">
-                <div class="field-wrap">
-                  <label>Selected Page</label>
-                  <select [(ngModel)]="selectedSheetName" (change)="onSheetSelected()">
-                    <option *ngFor="let page of docService.pages()" [value]="page.name">{{ page.name }}</option>
-                  </select>
-                </div>
-                <div class="btn-group">
-                  <button class="btn btn-secondary btn-sm" (click)="addPage()">➕ Add Page</button>
-                  <button class="btn btn-secondary btn-sm btn-danger-text" (click)="deletePage()">🗑️ Delete Page</button>
-                </div>
-              </div>
-            </div>
-
             <!-- Sections List & Actions -->
             <div class="editor-split">
-              <!-- Left: Section List Selector -->
-              <div class="sections-list-panel">
-                <div class="section-list-header">
-                  <h4>Page Rows / Sections</h4>
-                  <button class="btn btn-primary btn-sm" (click)="createNewSection()">➕ Add Row</button>
+              <!-- Left Column: Tabs/Pages Settings + Page Rows/Sections -->
+              <div class="editor-left-col">
+                <div class="editor-section-card">
+                  <h4>Tabs / Pages Settings</h4>
+                  <div class="sheet-actions-row">
+                    <div class="field-wrap compact-field">
+                      <label>Selected Page</label>
+                      <select [(ngModel)]="selectedSheetName" (change)="onSheetSelected()">
+                        <option *ngFor="let page of docService.pages()" [value]="page.name">{{ page.name }}</option>
+                      </select>
+                    </div>
+                    <div class="btn-group">
+                      <button class="btn btn-secondary btn-sm" (click)="addPage()">➕ Add Page</button>
+                      <button class="btn btn-secondary btn-sm btn-danger-text" (click)="deletePage()">🗑️ Delete Page</button>
+                    </div>
+                  </div>
                 </div>
-                <div class="section-list-body">
-                  <div *ngIf="!selectedSheet?.sections?.length" class="empty-list">No rows on this page.</div>
-                  <div 
-                    *ngFor="let s of selectedSheet?.sections" 
-                    class="section-list-item"
-                    [class.active]="selectedSection?.uniqueId === s.uniqueId"
-                    (click)="selectSection(s)"
-                  >
-                    <div class="item-id">{{ s.uniqueId }}</div>
-                    <div class="item-title">{{ s.category || s.heading || 'No Heading' }}</div>
+
+                <div class="sections-list-panel">
+                  <div class="section-list-header">
+                    <h4>Page Rows / Sections</h4>
+                    <button class="btn btn-primary btn-sm" (click)="createNewSection()">➕ Add Row</button>
+                  </div>
+                  <div class="section-list-body">
+                    <div *ngIf="!selectedSheet?.sections?.length" class="empty-list">No rows on this page.</div>
+                    <div 
+                      *ngFor="let s of selectedSheet?.sections" 
+                      class="section-list-item"
+                      [class.active]="selectedSection?.uniqueId === s.uniqueId"
+                      (click)="selectSection(s)"
+                    >
+                      <div class="item-id">{{ s.uniqueId }}</div>
+                      <div class="item-title">{{ s.category || s.heading || 'No Heading' }}</div>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -481,41 +479,40 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
     .editor-overlay {
       position: fixed;
       inset: 0;
+      width: 100vw;
+      height: 100vh;
       background: rgba(15, 23, 42, 0.5);
       backdrop-filter: blur(4px);
       z-index: 2000;
       display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 1.5rem;
+      align-items: stretch;
+      justify-content: stretch;
+      padding: 0;
     }
     .editor-modal {
-      width: 1400px;
-      max-width: 98vw;
-      height: 92vh;
+      width: 100vw;
+      max-width: 100vw;
+      height: 100vh;
+      max-height: 100vh;
       display: flex;
       flex-direction: column;
-      border-radius: 28px;
+      border-radius: 0;
       overflow: hidden;
       background: var(--bg-card);
-      border: 1px solid var(--border-color);
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15), 0 10px 10px -5px rgba(0, 0, 0, 0.1);
+      border: none;
+      box-shadow: none;
     }
     .editor-header {
-      padding: 20px 24px;
+      padding: 12px 20px;
       border-bottom: 1px solid var(--border-color);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-shrink: 0;
     }
     .editor-header h3 {
       margin: 0;
-      font-size: 1.4rem;
-    }
-    .modal-sub {
-      margin: 4px 0 0;
-      font-size: 0.85rem;
-      color: var(--text-secondary);
+      font-size: 1.25rem;
     }
     .close-btn {
       background: transparent;
@@ -526,31 +523,46 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
     }
     .editor-body {
       flex: 1;
-      overflow-y: auto;
-      padding: 24px;
+      overflow: hidden;
+      padding: 14px 20px;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      min-height: 0;
+    }
+    .editor-left-col {
+      width: 320px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
     }
     .editor-section-card {
       background: rgba(148, 163, 184, 0.05);
       border: 1px solid var(--border-color);
-      border-radius: 16px;
-      padding: 16px;
+      border-radius: 14px;
+      padding: 12px 14px;
+      flex-shrink: 0;
     }
     .editor-section-card h4, .sections-list-panel h4 {
-      margin: 0 0 12px;
-      font-size: 0.95rem;
+      margin: 0 0 8px;
+      font-size: 0.85rem;
       color: var(--text-secondary);
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
     .sheet-actions-row {
       display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 16px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+    .compact-field {
+      min-width: 0;
+    }
+    .compact-field select {
+      padding: 8px 12px;
+      font-size: 0.92rem;
     }
     .field-wrap {
       display: flex;
@@ -589,9 +601,11 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
       min-height: 0;
     }
     .sections-list-panel {
-      width: 320px;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
       border: 1px solid var(--border-color);
-      border-radius: 16px;
+      border-radius: 14px;
       display: flex;
       flex-direction: column;
       background: var(--bg-surface);
