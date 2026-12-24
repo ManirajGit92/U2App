@@ -1,6 +1,6 @@
 import { Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, effect, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { EasyDocumentsService } from '../../easy-documents.service';
+import { AnnotationTool, EasyDocumentsService } from '../../easy-documents.service';
 import { RouterLink } from '@angular/router';
 
 @Component({
@@ -70,6 +70,16 @@ import { RouterLink } from '@angular/router';
           <span class="search-icon">🔍</span>
         </div>
 
+        @if (docService.activeAnnotationTool() !== 'none') {
+          <div class="active-tool-pill" title="Annotation tool active">
+            <span class="tool-color-dot" [style.background]="docService.annotationColor()"></span>
+            <span>{{ getToolLabel(docService.activeAnnotationTool()) }}</span>
+            <button type="button" class="pill-mini-btn" (click)="docService.undoAnnotation()" title="Undo">↩</button>
+            <button type="button" class="pill-mini-btn" (click)="docService.clearAnnotations()" title="Clear All">🧹</button>
+            <button type="button" class="pill-mini-btn close-tool" (click)="docService.setAnnotationTool('none')" title="Turn Off Tool">✕</button>
+          </div>
+        }
+
         <div class="controls-dropdown" #controlsDropdown>
           <button
             type="button"
@@ -129,6 +139,79 @@ import { RouterLink } from '@angular/router';
                 <span [class]="'sync-dot inline-dot ' + docService.syncStatus()"></span>
                 <span class="menu-label">Sync: {{ getSyncText() }}</span>
               </button>
+
+              <div class="menu-divider"></div>
+              <div class="menu-section-title">Highlight / Explain Tools</div>
+
+              <div class="annotation-tools-grid">
+                <button
+                  type="button"
+                  class="tool-chip"
+                  [class.active]="docService.activeAnnotationTool() === 'pen'"
+                  (click)="selectAnnotationTool('pen')"
+                  title="Freehand Pen"
+                >
+                  ✏️ Pen
+                </button>
+                <button
+                  type="button"
+                  class="tool-chip"
+                  [class.active]="docService.activeAnnotationTool() === 'marker'"
+                  (click)="selectAnnotationTool('marker')"
+                  title="Highlighter Marker"
+                >
+                  🖍️ Marker
+                </button>
+                <button
+                  type="button"
+                  class="tool-chip"
+                  [class.active]="docService.activeAnnotationTool() === 'laser'"
+                  (click)="selectAnnotationTool('laser')"
+                  title="Laser Pointer"
+                >
+                  🔴 Laser
+                </button>
+                <button
+                  type="button"
+                  class="tool-chip"
+                  [class.active]="docService.activeAnnotationTool() === 'text'"
+                  (click)="selectAnnotationTool('text')"
+                  title="Add Text Note"
+                >
+                  🔤 Text
+                </button>
+              </div>
+
+              <div class="color-picker-row">
+                <span class="color-label">Color</span>
+                <div class="color-swatches">
+                  @for (c of presetColors; track c) {
+                    <button
+                      type="button"
+                      class="color-swatch"
+                      [style.background]="c"
+                      [class.selected]="docService.annotationColor() === c"
+                      (click)="docService.setAnnotationColor(c)"
+                      [title]="c"
+                    ></button>
+                  }
+                  <input
+                    type="color"
+                    class="custom-color-input"
+                    [value]="docService.annotationColor()"
+                    (input)="onColorInput($event)"
+                    title="Custom color"
+                  />
+                </div>
+              </div>
+
+              <div class="annotation-actions-row">
+                <button type="button" class="mini-action-btn" (click)="docService.undoAnnotation()">↩️ Undo</button>
+                <button type="button" class="mini-action-btn" (click)="docService.clearAnnotations()">🧹 Clear</button>
+                @if (docService.activeAnnotationTool() !== 'none') {
+                  <button type="button" class="mini-action-btn off-btn" (click)="docService.setAnnotationTool('none')">✕ Off</button>
+                }
+              </div>
             </div>
           }
         </div>
@@ -461,6 +544,154 @@ import { RouterLink } from '@angular/router';
     .inline-dot.offline { background: #64748b; }
     .inline-dot.failed { background: #ef4444; }
 
+    .active-tool-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .tool-color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    .pill-mini-btn {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      color: inherit;
+      font-size: 0.78rem;
+      line-height: 1;
+    }
+
+    .pill-mini-btn:hover {
+      background: rgba(99, 102, 241, 0.2);
+    }
+
+    .pill-mini-btn.close-tool:hover {
+      background: rgba(239, 68, 68, 0.2);
+      color: #ef4444;
+    }
+
+    .annotation-tools-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      padding: 4px 4px 6px;
+    }
+
+    .tool-chip {
+      padding: 7px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .tool-chip:hover {
+      border-color: var(--accent-primary, #6366f1);
+    }
+
+    .tool-chip.active {
+      background: var(--accent-primary, #6366f1);
+      border-color: var(--accent-primary, #6366f1);
+      color: #ffffff;
+    }
+
+    .color-picker-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 6px 6px;
+    }
+
+    .color-label {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .color-swatches {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .color-swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.15s;
+    }
+
+    .color-swatch:hover {
+      transform: scale(1.15);
+    }
+
+    .color-swatch.selected {
+      border-color: var(--text-primary);
+      box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.35);
+    }
+
+    .custom-color-input {
+      width: 22px;
+      height: 22px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .annotation-actions-row {
+      display: flex;
+      gap: 6px;
+      padding: 2px 4px 4px;
+    }
+
+    .mini-action-btn {
+      flex: 1;
+      padding: 6px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-action-btn:hover {
+      background: var(--accent-surface, rgba(99, 102, 241, 0.1));
+    }
+
+    .mini-action-btn.off-btn {
+      color: #ef4444;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
     @media (max-width: 1024px) {
       .desktop-only {
         display: none !important;
@@ -501,6 +732,8 @@ export class DocHeaderComponent implements OnInit, OnDestroy {
   showTabArrows = signal<boolean>(false);
   canScrollLeft = signal<boolean>(false);
   canScrollRight = signal<boolean>(false);
+
+  readonly presetColors = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#8b5cf6', '#f97316'];
 
   @ViewChild('pageTabsNav') pageTabsNav?: ElementRef<HTMLElement>;
   @ViewChild('controlsDropdown') controlsDropdown?: ElementRef<HTMLElement>;
@@ -620,6 +853,28 @@ export class DocHeaderComponent implements OnInit, OnDestroy {
 
   toggleImageFullSize() {
     this.docService.toggleImageFullSize();
+  }
+
+  selectAnnotationTool(tool: AnnotationTool) {
+    this.docService.setAnnotationTool(tool);
+    this.showControlsDropdown = false;
+  }
+
+  onColorInput(event: Event) {
+    const val = (event.target as HTMLInputElement).value;
+    if (val) {
+      this.docService.setAnnotationColor(val);
+    }
+  }
+
+  getToolLabel(tool: AnnotationTool): string {
+    switch (tool) {
+      case 'pen': return 'Pen';
+      case 'marker': return 'Marker';
+      case 'laser': return 'Laser';
+      case 'text': return 'Text';
+      default: return '';
+    }
   }
 
   async toggleFullScreen() {

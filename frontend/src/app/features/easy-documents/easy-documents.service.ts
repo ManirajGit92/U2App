@@ -6,6 +6,8 @@ import autoTable from 'jspdf-autotable';
 import { FirebaseAuthService } from '../../core/services/firebase-auth.service';
 import { FirebaseSyncService } from '../../core/services/firebase-sync.service';
 
+export type AnnotationTool = 'none' | 'pen' | 'marker' | 'laser' | 'text';
+
 export interface DocSection {
   id: string;
   uniqueId: string;
@@ -132,6 +134,12 @@ export class EasyDocumentsService {
   isDarkMode = signal<boolean>(false);
   isImageFullSize = signal<boolean>(false);
   searchQuery = signal<string>('');
+
+  // Presentation / Highlighting Annotation Tools
+  activeAnnotationTool = signal<AnnotationTool>('none');
+  annotationColor = signal<string>('#ef4444');
+  annotationUndoTrigger = signal<number>(0);
+  annotationClearTrigger = signal<number>(0);
 
   filteredPages = signal<DocPage[]>([]);
   isSidebarOpenMobile = signal<boolean>(false);
@@ -850,6 +858,22 @@ export class EasyDocumentsService {
 
   toggleImageFullSize() {
     this.isImageFullSize.update(v => !v);
+  }
+
+  setAnnotationTool(tool: AnnotationTool) {
+    this.activeAnnotationTool.update(current => (current === tool ? 'none' : tool));
+  }
+
+  setAnnotationColor(color: string) {
+    this.annotationColor.set(color);
+  }
+
+  undoAnnotation() {
+    this.annotationUndoTrigger.update(n => n + 1);
+  }
+
+  clearAnnotations() {
+    this.annotationClearTrigger.update(n => n + 1);
   }
 
   openAiAssistant() {

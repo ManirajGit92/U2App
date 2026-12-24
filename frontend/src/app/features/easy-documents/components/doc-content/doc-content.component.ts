@@ -3,14 +3,16 @@ import { CommonModule } from '@angular/common';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FormsModule } from '@angular/forms';
 import { EasyDocumentsService, DocSection, toEmbedUrl } from '../../easy-documents.service';
+import { DocAnnotationOverlayComponent } from '../doc-annotation-overlay/doc-annotation-overlay.component';
 import mermaid from 'mermaid';
 
 @Component({
   selector: 'app-doc-content',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, DocAnnotationOverlayComponent],
   template: `
     <div class="content-wrapper" [class.full-image-mode]="docService.isImageFullSize()" #contentWrapper>
+      <app-doc-annotation-overlay></app-doc-annotation-overlay>
       @if (currentPage()) {
         @for (section of currentPage().sections; track section.id) {
           <section [id]="section.uniqueId || section.id" class="doc-section">
@@ -192,6 +194,7 @@ import mermaid from 'mermaid';
   `,
   styles: [`
     .content-wrapper {
+      position: relative;
       max-width: 100%;
       margin: 0 auto;
       padding: 12px 48px 32px;
