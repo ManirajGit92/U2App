@@ -178,11 +178,34 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
                       <textarea [(ngModel)]="formSection.content" (ngModelChange)="markDirty()" rows="8" placeholder="Supports rich text: <b>, <i>, <ul>, etc."></textarea>
                     </div>
 
-                    <div class="form-row-grid">
-                      <div class="field-wrap">
-                        <label>Image Carousel (comma-separated URLs)</label>
-                        <input type="text" [(ngModel)]="formSection.carouselImage" (ngModelChange)="markDirty()" placeholder="https://site.com/img1.jpg,https://site.com/img2.jpg">
+                    <div class="field-wrap carousel-urls-wrap">
+                      <div class="carousel-urls-header">
+                        <label>Image Carousel URLs ({{ getNonEmptyCarouselCount() }})</label>
+                        <button type="button" class="btn btn-secondary btn-xs" (click)="addCarouselField()">➕ Add Image URL</button>
                       </div>
+                      <div class="carousel-urls-list">
+                        <div class="carousel-url-row" *ngFor="let url of carouselUrls; let i = index; trackBy: trackByIndex">
+                          <span class="url-index-badge">#{{ i + 1 }}</span>
+                          <input
+                            type="text"
+                            [ngModel]="carouselUrls[i]"
+                            (ngModelChange)="onCarouselUrlChange(i, $event)"
+                            placeholder="https://site.com/image.jpg"
+                          />
+                          <button
+                            type="button"
+                            class="remove-url-btn"
+                            (click)="removeCarouselField(i)"
+                            title="Remove image URL"
+                            aria-label="Remove image URL"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="form-row-grid">
                       <div class="field-wrap">
                         <label>Image Section Size</label>
                         <select [(ngModel)]="formSection.imageSize" (ngModelChange)="markDirty()">
@@ -593,6 +616,66 @@ import { DocAiAssistantComponent } from './components/doc-ai-assistant/doc-ai-as
       gap: 10px;
     }
 
+    .carousel-urls-wrap {
+      background: rgba(148, 163, 184, 0.04);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px;
+      gap: 10px;
+    }
+    .carousel-urls-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .btn-xs {
+      padding: 5px 10px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+    }
+    .carousel-urls-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .carousel-url-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .carousel-url-row input {
+      flex: 1;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+    }
+    .url-index-badge {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      min-width: 26px;
+      text-align: center;
+    }
+    .remove-url-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+    .remove-url-btn:hover {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #ef4444;
+    }
+
     /* Split layout */
     .editor-split {
       display: flex;
@@ -815,6 +898,7 @@ export class EasyDocumentsComponent {
   selectedSheet: DocPage | null = null;
   selectedSection: DocSection | null = null;
   formSection: DocSection = this.blankSection();
+  carouselUrls: string[] = [''];
   formTab: 'edit' | 'preview' = 'edit';
   isDirty = false;
 
@@ -864,8 +948,53 @@ export class EasyDocumentsComponent {
       ...sec,
       imageSize: sec.imageSize || (this.docService.isImageFullSize() ? 'full' : undefined)
     };
+    this.initCarouselUrls(this.formSection.carouselImage);
     this.isDirty = false;
     this.formTab = 'edit';
+  }
+
+  initCarouselUrls(raw?: string) {
+    const parsed = (raw || '')
+      .split(',')
+      .map(u => u.trim())
+      .filter(Boolean);
+    this.carouselUrls = parsed.length > 0 ? parsed : [''];
+  }
+
+  trackByIndex(index: number): number {
+    return index;
+  }
+
+  getNonEmptyCarouselCount(): number {
+    return this.carouselUrls.filter(u => u.trim().length > 0).length;
+  }
+
+  addCarouselField() {
+    this.carouselUrls = [...this.carouselUrls, ''];
+    this.markDirty();
+  }
+
+  removeCarouselField(index: number) {
+    if (this.carouselUrls.length <= 1) {
+      this.carouselUrls = [''];
+    } else {
+      this.carouselUrls = this.carouselUrls.filter((_, idx) => idx !== index);
+    }
+    this.syncCarouselImage();
+    this.markDirty();
+  }
+
+  onCarouselUrlChange(index: number, value: string) {
+    this.carouselUrls[index] = value;
+    this.syncCarouselImage();
+    this.markDirty();
+  }
+
+  private syncCarouselImage() {
+    this.formSection.carouselImage = this.carouselUrls
+      .map(u => u.trim())
+      .filter(Boolean)
+      .join(',');
   }
 
   blankSection(): DocSection {
@@ -903,6 +1032,7 @@ export class EasyDocumentsComponent {
       note: '',
       iframe: ''
     };
+    this.initCarouselUrls('');
     this.isDirty = true;
     this.formTab = 'edit';
   }
@@ -997,6 +1127,7 @@ export class EasyDocumentsComponent {
     this.docService.syncToFirebase();
     this.selectedSection = duplicated;
     this.formSection = { ...duplicated };
+    this.initCarouselUrls(duplicated.carouselImage);
     this.isDirty = false;
     alert('Row duplicated successfully.');
   }
